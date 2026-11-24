@@ -31,6 +31,11 @@ final class NZD_LG_Entry {
 	const VISITOR_COOKIE = 'nzd_lg_v';
 
 	/**
+	 * Session cookie name (opaque identifier, never a token or a URL).
+	 */
+	const SESSION_COOKIE = 'nzd_lg_s';
+
+	/**
 	 * Register hooks.
 	 *
 	 * @return void
@@ -189,7 +194,7 @@ final class NZD_LG_Entry {
 		// without creating another session (and without restarting the countdown).
 		$existing = NZD_LG_Sessions::get_by_token_hash( hash( 'sha256', $token ) );
 		if ( $existing && NZD_LG_Sessions::is_live( $existing ) && hash_equals( (string) $existing['visitor_hash'], $visitor_hash ) ) {
-			self::redirect_to( $existing['article_url'], $existing['public_id'] );
+			self::redirect_to( $existing['article_url'], $existing['public_id'], (int) $existing['expires_at'] );
 			return;
 		}
 
@@ -235,7 +240,7 @@ final class NZD_LG_Entry {
 		}
 
 		self::set_visitor_cookie( $visitor );
-		self::redirect_to( $article['url'], $public_id );
+		self::redirect_to( $article['url'], $public_id, $session_expires );
 	}
 
 	/**
@@ -303,9 +308,11 @@ final class NZD_LG_Entry {
 	 *
 	 * @param string $article_url Article URL.
 	 * @param string $public_id   Opaque identifier.
+	 * @param int    $expires_at  Session expiry (Unix time).
 	 * @return void
 	 */
-	public static function redirect_to( $article_url, $public_id ) {
+	public static function redirect_to( $article_url, $public_id, $expires_at = 0 ) {
+		self::set_session_cookie( $public_id, (int) $expires_at );
 		$target = add_query_arg( 'nzd_gen', rawurlencode( (string) $public_id ), (string) $article_url );
 
 		if ( ! self::is_same_site_url( $target ) ) {
@@ -487,6 +494,72 @@ final class NZD_LG_Entry {
 			)
 		);
 		$_COOKIE[ self::VISITOR_COOKIE ] = $visitor_id;
+	}
+
+	/**
+	 * Set the session cookie so the popup survives query-argument stripping.
+	 *
+	 * Canonical redirects, security plugins and some page caches can drop the
+	 * `nzd_gen` query argument between the entry redirect and the article. The
+	 * cookie carries the same opaque identifier (never a token or a URL) so the
+	 * popup can still be matched to this browser and this article.
+	 *
+	 * @param string $public_id  Opaque session identifier.
+	 * @param int    $expires_at Session expiry (Unix time).
+	 * @return void
+	 */
+	public static function set_session_cookie( $public_id, $expires_at = 0 ) {
+		if ( ! preg_match( '/^[a-f0-9]{32}$/', (string) $public_id ) ) {
+			return;
+		}
+		$expires = $expires_at > 0 ? min( (int) $expires_at, time() + 2 * HOUR_IN_SECONDS ) : time() + HOUR_IN_SECONDS;
+
+		if ( headers_sent() ) {
+			$_COOKIE[ self::SESSION_COOKIE ] = $public_id;
+			return;
+		}
+		$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
+		$domain = defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN ? COOKIE_DOMAIN : '';
+		setcookie(
+			self::SESSION_COOKIE,
+			$public_id,
+			array(
+				'expires'  => $expires,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+		$_COOKIE[ self::SESSION_COOKIE ] = $public_id;
+	}
+
+	/**
+	 * Remove the session cookie (after redemption).
+	 *
+	 * @return void
+	 */
+	public static function clear_session_cookie() {
+		if ( headers_sent() ) {
+			unset( $_COOKIE[ self::SESSION_COOKIE ] );
+			return;
+		}
+		$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
+		$domain = defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN ? COOKIE_DOMAIN : '';
+		setcookie(
+			self::SESSION_COOKIE,
+			'',
+			array(
+				'expires'  => time() - HOUR_IN_SECONDS,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+		unset( $_COOKIE[ self::SESSION_COOKIE ] );
 	}
 
 	/**

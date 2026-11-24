@@ -337,6 +337,68 @@ $nzd_perm      = (string) get_option( 'permalink_structure' );
 	</div>
 
 	<div class="card" style="max-width:860px;padding:6px 18px 14px;margin-top:16px">
+		<h2 style="margin-bottom:6px"><?php echo esc_html__( 'Diagnostics', 'nzdworld-link-generator' ); ?></h2>
+		<table class="widefat striped" style="max-width:720px">
+			<tbody>
+				<?php foreach ( (array) $diagnostics as $nzd_label => $nzd_value ) : ?>
+					<tr>
+						<td style="width:180px"><strong><?php echo esc_html( $nzd_label ); ?></strong></td>
+						<td><code style="word-break:break-all"><?php echo esc_html( (string) $nzd_value ); ?></code></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+
+		<h3 style="margin:16px 0 4px"><?php echo esc_html__( 'Why a popup did not open', 'nzdworld-link-generator' ); ?></h3>
+		<p class="description" style="max-width:720px">
+			<?php echo esc_html__( 'While logged in as an administrator, open any article of this site with the query argument nzd_debug=1 appended. A black box in the corner lists every detection step: whether nzd_gen (or the session cookie) arrived, whether a session row exists, its status and expiry, whether the visitor matches, and whether the page matches. Append nzd_preview=1 instead to force the popup open on any article so its look and countdown can be tested without a real handoff.', 'nzdworld-link-generator' ); ?>
+		</p>
+		<p class="description">
+			<?php echo esc_html__( 'Examples:', 'nzdworld-link-generator' ); ?>
+			<code><?php echo esc_html( trailingslashit( home_url( '/' ) ) . 'your-job-article/?nzd_debug=1' ); ?></code><br>
+			<code><?php echo esc_html( trailingslashit( home_url( '/' ) ) . 'your-job-article/?nzd_preview=1' ); ?></code>
+		</p>
+
+		<h3 style="margin:16px 0 4px"><?php echo esc_html__( 'Recent sessions', 'nzdworld-link-generator' ); ?></h3>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th><?php echo esc_html__( 'Identifier', 'nzdworld-link-generator' ); ?></th>
+					<th><?php echo esc_html__( 'Article', 'nzdworld-link-generator' ); ?></th>
+					<th><?php echo esc_html__( 'Status', 'nzdworld-link-generator' ); ?></th>
+					<th><?php echo esc_html__( 'Created (UTC)', 'nzdworld-link-generator' ); ?></th>
+					<th><?php echo esc_html__( 'Expires (UTC)', 'nzdworld-link-generator' ); ?></th>
+					<th><?php echo esc_html__( 'Redeemed (UTC)', 'nzdworld-link-generator' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php if ( empty( $recent_sessions ) ) : ?>
+					<tr><td colspan="6"><?php echo esc_html__( 'No sessions yet. Click a download button on NZDWorld to create one.', 'nzdworld-link-generator' ); ?></td></tr>
+				<?php else : ?>
+					<?php foreach ( $recent_sessions as $nzd_row ) : ?>
+						<tr>
+							<td><code><?php echo esc_html( substr( (string) $nzd_row['public_id'], 0, 10 ) ); ?>&hellip;</code></td>
+							<td>
+								<?php echo esc_html( '#' . (int) $nzd_row['article_id'] ); ?>
+								<?php if ( ! empty( $nzd_row['article_url'] ) ) : ?>
+									<br><a href="<?php echo esc_url( $nzd_row['article_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( wp_parse_url( (string) $nzd_row['article_url'], PHP_URL_PATH ) ); ?></a>
+								<?php endif; ?>
+							</td>
+							<td><?php echo esc_html( (string) $nzd_row['status'] ); ?></td>
+							<td><?php echo esc_html( 0 !== (int) $nzd_row['created_at'] ? gmdate( 'Y-m-d H:i:s', (int) $nzd_row['created_at'] ) : '-' ); ?></td>
+							<td><?php echo esc_html( 0 !== (int) $nzd_row['expires_at'] ? gmdate( 'Y-m-d H:i:s', (int) $nzd_row['expires_at'] ) : '-' ); ?></td>
+							<td><?php echo esc_html( 0 !== (int) $nzd_row['redeemed_at'] ? gmdate( 'Y-m-d H:i:s', (int) $nzd_row['redeemed_at'] ) : '-' ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+				<?php endif; ?>
+			</tbody>
+		</table>
+		<p class="description">
+			<?php echo esc_html__( 'The identifier is the same opaque value used in the article URL and the session cookie. Nothing here contains an API key or a download URL.', 'nzdworld-link-generator' ); ?>
+		</p>
+	</div>
+
+	<div class="card" style="max-width:860px;padding:6px 18px 14px;margin-top:16px">
 		<h2 style="margin-bottom:6px"><?php echo esc_html__( 'How it works', 'nzdworld-link-generator' ); ?></h2>
 		<ol style="margin:0 0 8px 18px;line-height:1.7">
 			<li><?php echo esc_html__( 'A visitor clicks a download button on NZDWorld; NZDWorld creates a one-time token and redirects here.', 'nzdworld-link-generator' ); ?></li>

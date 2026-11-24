@@ -344,7 +344,7 @@ class PostDetailView(DetailView):
         return post
 
     def _comment_form(self):
-        return getattr(self, 'comment_form', None) or CommentForm()
+        return getattr(self, 'comment_form', None) or CommentForm(user=self.request.user)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -404,25 +404,21 @@ class PostDetailView(DetailView):
         """
         Handle comment submissions.
 
-        Reading comments never requires an account; posting does. Protected
-        posts are gated by dispatch() before this runs. All anti-spam checks run
-        here (server side), so posting straight to the endpoint cannot bypass
-        them.
+        Neither reading nor posting requires an account. Protected posts are
+        gated by dispatch() before this runs. All anti-spam checks run here
+        (server side), so posting straight to the endpoint cannot bypass them.
         """
         self.object = self.get_object()
         if isinstance(self.object, HttpResponseBase):
             return self.object
 
-        if not request.user.is_authenticated:
-            messages.info(request, 'Please log in to join the discussion.')
-            # Safe `next`: the post URL the visitor actually posted to.
-            return redirect_to_login(request.path)
-
-        limit = check_rate_limit('comment', f'u{request.user.pk}', request)
+        user = request.user if getattr(request, 'user', None) and request.user.is_authenticated else None
+        rate_key = f'u{user.pk}' if user else f'ip_{get_client_ip(request)}'
+        limit = check_rate_limit('comment', rate_key, request)
         if not limit.allowed:
             return rate_limited_response(request, limit, 'comment')
 
-        form = CommentForm(request.POST)
+        form = CommentForm(request.POST, user=request.user)
 
         token_ok, token_reason = validate_form_token(request.POST.get('form_token'))
         if not token_ok:
@@ -439,6 +435,8 @@ class PostDetailView(DetailView):
 
         if form.is_valid():
             text = form.cleaned_data['comment']
+            name = form.cleaned_data.get('name') or ''
+            email = form.cleaned_data.get('email') or ''
 
             if looks_like_link_spam(text):
                 record_issue('comment_spam', 'too_many_links')
@@ -449,9 +447,9 @@ class PostDetailView(DetailView):
                 self.comment_form = form
                 return self.render_to_response(self.get_context_data())
 
-            allowed, reason = can_post_comment(request.user, self.object, text)
+            allowed, reason = can_post_comment(user, self.object, text, ip=get_client_ip(request))
             if allowed:
-                create_comment(request.user, self.object, text)
+                create_comment(user, self.object, text, name=name, email=email)
                 messages.success(
                     request,
                     'Thanks! Your comment was submitted and will appear once a moderator approves it.'

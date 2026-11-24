@@ -23,8 +23,19 @@ $nzd_button      = isset( $view['button'] ) ? (string) $view['button'] : '';
 $nzd_logo        = isset( $view['logo'] ) ? (string) $view['logo'] : '';
 $nzd_remaining   = isset( $view['remaining'] ) ? max( 0, (int) $view['remaining'] ) : 0;
 $nzd_return_url  = isset( $view['nzd_url'] ) ? (string) $view['nzd_url'] : home_url( '/' );
+$nzd_session_id  = isset( $view['session_id'] ) ? (string) $view['session_id'] : '';
+$nzd_duration    = isset( $view['duration'] ) ? max( 1, (int) $view['duration'] ) : 1;
+$nzd_ajax_url    = isset( $view['ajax_url'] ) ? (string) $view['ajax_url'] : admin_url( 'admin-ajax.php' );
+$nzd_nonce       = isset( $view['nonce'] ) ? (string) $view['nonce'] : '';
+$nzd_preview     = ! empty( $view['preview'] );
 ?>
-<div id="nzd-lg-overlay" class="nzd-lg-overlay" hidden>
+<div id="nzd-lg-overlay" class="nzd-lg-overlay" hidden
+	data-ajax="<?php echo esc_url( $nzd_ajax_url ); ?>"
+	data-nonce="<?php echo esc_attr( $nzd_nonce ); ?>"
+	data-session="<?php echo esc_attr( $nzd_session_id ); ?>"
+	data-remaining="<?php echo esc_attr( (string) $nzd_remaining ); ?>"
+	data-duration="<?php echo esc_attr( (string) $nzd_duration ); ?>"
+	data-preview="<?php echo $nzd_preview ? '1' : '0'; ?>">
 	<div id="nzd-lg-modal" class="nzd-lg-modal" role="dialog" aria-modal="true"
 		aria-labelledby="nzd-lg-title" aria-describedby="nzd-lg-desc" tabindex="-1">
 
@@ -34,6 +45,11 @@ $nzd_return_url  = isset( $view['nzd_url'] ) ? (string) $view['nzd_url'] : home_
 		</button>
 
 		<div class="nzd-lg-head">
+			<?php if ( $nzd_preview ) : ?>
+				<p class="nzd-lg-preview">
+					<?php echo esc_html__( 'Preview mode - no download will be released', 'nzdworld-link-generator' ); ?>
+				</p>
+			<?php endif; ?>
 			<?php if ( '' !== $nzd_logo ) : ?>
 				<img class="nzd-lg-logo" src="<?php echo esc_url( $nzd_logo ); ?>" alt="" width="56" height="56" loading="lazy" />
 			<?php else : ?>

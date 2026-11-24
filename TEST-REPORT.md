@@ -103,8 +103,8 @@ token, the destination host, or the API key.
 Final archive:
 
 ```
-nzdworld-link-generator.zip — 44 267 bytes, 17 files (+5 directory entries)
-sha256 bb7a25baded95896db93fd2aa4cc270b7597b637b82b1ede17cd557c9d542f85
+nzdworld-link-generator.zip — 50 024 bytes, 17 files (+5 directory entries)
+sha256 6e12ac7c88774c2e70c16c41c7652afa5d676ac33bc0456c79d17fc09de9a60f
 ```
 
 > Note: the first packaging attempt used Windows `Compress-Archive`, which wrote
@@ -142,6 +142,7 @@ written to be executable but no PHP runtime existed during this build.
 | Expired-session statistics could be incremented repeatedly | Code review | Conditional `UPDATE ... WHERE status='ready'` (`mark_expired()`), statistics only on the transition |
 | Blog page URL was rebuilt incorrectly on sub-directory installs | Code review (`home_url($path)` duplicates the sub-directory) | Rebuild from the submitted scheme/host/port/path and require the same host |
 | ZIP written with backslash paths | ZIP inspection | Python packaging script with explicit forward-slash arcnames + automatic verification |
+| Popup did not open after the visitor was redirected to the article (plugin 1.0.0) | Reported from a live WordPress install: the article loaded but the generator never appeared | Plugin 1.0.1 adds a diagnostic overlay (`?nzd_debug=1`), an administrator preview (`?nzd_preview=1`), a session cookie so the popup survives query-argument stripping, early `DONOTCACHEPAGE`, rendering at both `wp_body_open` and `wp_footer`, a JavaScript config fallback via data attributes, and a Diagnostics card with the ten most recent sessions. The exact cause on the live site was not reproducible in this environment, so the debug overlay is what will identify it — see §7 |
 | `403 CSRF verification failed — Origin checking failed - null` when clicking **Generate API key** / **Enable generator** | Reported from a real admin session: the browser sent `Origin: null` because the page was submitted from an opaque-origin context (sandboxed hosting-panel preview iframe / in-app browser). Django rejects the origin *before* checking the token | Added `OpaqueOriginCsrfCompatMiddleware`: only an explicit `null` origin is rewritten to the site's own origin, only for Control Center / private-admin POSTs; the CSRF cookie + token are still verified, foreign origins are still rejected and public views are untouched. Six tests cover the behaviour (see `OpaqueOriginCsrfTests`) |
 
 ---
@@ -202,5 +203,7 @@ site.
 | WordPress ZIP structure/contents | Passed (verified programmatically) |
 | PHP/JS/CSS structural syntax | Passed (tokeniser; not a compiler) |
 | Live WordPress behaviour | Not executed — see §7 |
+| Plugin 1.0.1 popup diagnostics (debug overlay, preview mode, cookie fallback) | Structurally checked only; needs a live WordPress to exercise |
+| Plugin 1.0.2 popup restyle (translucent surface, no backdrop blur, inherited font) | CSS only, structurally checked; visual verification needs a browser |
 | PHP syntax via `php -l` | Not executed — see §7 |
 | Browser/mobile layout | Not executed — see §7 |

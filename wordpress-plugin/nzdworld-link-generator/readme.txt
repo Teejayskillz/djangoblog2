@@ -4,7 +4,7 @@ Tags: downloads, countdown, nzdworld, link generator, movie downloads
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -86,6 +86,17 @@ refuse to redeem before the server-side deadline.
 No. It is stored in the WordPress options table and only used by the server-side
 API client. The admin field is masked and leaving it blank keeps the stored key.
 
+= How do I change the popup colours? =
+Add a small snippet to your theme (or the Customizer's Additional CSS) and
+override the variables, for example a light glass card:
+
+    .nzd-lg-overlay { --nzd-lg-surface: rgba(255,255,255,0.78); --nzd-lg-text: #111827; --nzd-lg-muted: #374151; }
+    .nzd-lg-overlay { --nzd-lg-scrim: transparent; }
+
+The variables are `--nzd-lg-scrim`, `--nzd-lg-surface`, `--nzd-lg-surface-strong`,
+`--nzd-lg-border`, `--nzd-lg-text`, `--nzd-lg-muted`, `--nzd-lg-faint`,
+`--nzd-lg-accent`, `--nzd-lg-accent-strong` and `--nzd-lg-shadow`.
+
 = Why do I see "PHP OpenSSL is missing"? =
 The plugin encrypts the NZDWorld session token at rest. Without the OpenSSL
 extension it refuses to create sessions. Ask your host to enable the PHP
@@ -93,12 +104,40 @@ extension it refuses to create sessions. Ask your host to enable the PHP
 
 == Changelog ==
 
+= 1.0.2 =
+* Restyled the popup: the page behind it is no longer blurred, the dark scrim is
+  much lighter, and the card is a translucent surface instead of an opaque white
+  box, so it sits inside the site rather than on top of it.
+* The popup inherits the theme's font family.
+* Colours are exposed as CSS custom properties (`--nzd-lg-*`) for easy tuning.
+
+= 1.0.1 =
+* The popup also resumes from a short-lived session cookie, so it keeps working
+  when a canonical redirect, security plugin or page cache drops the `nzd_gen`
+  query argument.
+* Excluded generator requests from page caches as early as possible
+  (`DONOTCACHEPAGE` on `init`).
+* The popup is now printed at `wp_body_open` as well as `wp_footer`, so themes
+  that omit one of the hooks still show it.
+* The popup JavaScript can read its configuration from data attributes if the
+  localized script block is dropped by an optimisation plugin.
+* Added administrator diagnostics: `?nzd_debug=1` on any article explains why the
+  popup did not open, and `?nzd_preview=1` renders the popup for layout testing.
+* Added a Diagnostics card with environment checks and the ten most recent
+  sessions to the settings screen.
+
 = 1.0.0 =
 * Initial release: secure handoff entry route, random published article
   routing, countdown popup, server-to-server redemption, admin settings,
   connection test and statistics.
 
 == Upgrade Notice ==
+
+= 1.0.2 =
+Popup restyled to a translucent, blur-free surface that inherits the site font.
+
+= 1.0.1 =
+Fixes popups that did not appear when the article URL lost its query argument, plus admin diagnostics.
 
 = 1.0.0 =
 Initial release.

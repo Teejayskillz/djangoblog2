@@ -17,6 +17,10 @@ def ads_context(request):
     if hasattr(request, 'user') and user_has_active_subscription(request.user):
         return {'ads_by_slug': {}}
 
+    # Do not serve ads on login or signup/register pages
+    if request.path in ['/accounts/login/', '/register/', '/accounts/signup/']:
+        return {'ads_by_slug': {}}
+
     cache_key = 'cc:ads:v1'
     ads_by_slug = cache.get(cache_key)
     if ads_by_slug is not None:

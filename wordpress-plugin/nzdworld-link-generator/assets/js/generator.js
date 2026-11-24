@@ -9,11 +9,6 @@
 (function () {
 	'use strict';
 
-	var config = window.NzdLgConfig;
-	if (!config || !config.session) {
-		return;
-	}
-
 	var CIRCUMFERENCE = 326.73;
 
 	function el(id) {
@@ -21,6 +16,34 @@
 	}
 
 	var overlay = el('nzd-lg-overlay');
+	if (!overlay) {
+		return;
+	}
+
+	/*
+	 * Prefer the localized config; fall back to data attributes on the overlay
+	 * so a script-optimisation plugin that defers/drops the inline block cannot
+	 * stop the popup from working.
+	 */
+	function configFromDataset(node) {
+		var data = node.dataset || {};
+		return {
+			ajaxUrl: data.ajax,
+			action: 'nzdworld_redeem',
+			nonce: data.nonce,
+			session: data.session,
+			remaining: parseInt(data.remaining, 10) || 0,
+			duration: parseInt(data.duration, 10) || 1,
+			preview: data.preview === '1',
+			strings: {}
+		};
+	}
+
+	var config = window.NzdLgConfig || configFromDataset(overlay);
+	if (!config || !config.session) {
+		return;
+	}
+
 	var modal = el('nzd-lg-modal');
 	var waiting = el('nzd-lg-waiting');
 	var ready = el('nzd-lg-ready');
@@ -36,7 +59,7 @@
 	var bar = el('nzd-lg-bar');
 	var progress = el('nzd-lg-progress');
 
-	if (!overlay || !modal || !waiting || !ready || !errorBox) {
+	if (!modal || !waiting || !ready || !errorBox) {
 		return;
 	}
 
@@ -209,6 +232,20 @@
 		busy = true;
 		rememberButtonLabel();
 		setProceedBusy(true);
+
+		// Administrator preview: never talk to the backend.
+		if (config.preview) {
+			window.setTimeout(function () {
+				busy = false;
+				setProceedBusy(false);
+				handleError({
+					code: 'preview',
+					message: strings.preview || 'Preview mode: no download link is released.',
+					retryable: false
+				});
+			}, 250);
+			return;
+		}
 
 		var body = new URLSearchParams();
 		body.append('action', config.action);

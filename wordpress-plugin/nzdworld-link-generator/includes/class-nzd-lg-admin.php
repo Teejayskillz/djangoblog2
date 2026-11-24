@@ -92,6 +92,19 @@ final class NZD_LG_Admin {
 		$entry_template = NZD_LG_Api_Client::entry_template();
 		$crypto_ok      = NZD_LG_Crypto::available();
 		$https_ok       = NZD_LG_Api_Client::is_secure_url( home_url( '/' ) );
+		$recent_sessions = NZD_LG_Sessions::recent( 10 );
+		$diagnostics     = array(
+			'WordPress'        => get_bloginfo( 'version' ),
+			'PHP'              => PHP_VERSION,
+			'OpenSSL'          => $crypto_ok ? 'available' : 'MISSING (sessions cannot be stored)',
+			'Home URL'         => home_url( '/' ),
+			'Permalinks'       => '' !== (string) get_option( 'permalink_structure' ) ? 'pretty' : 'plain (query entry URL)',
+			'Entry URL'        => $entry_template,
+			'NZDWorld URL'     => '' !== $settings['nzd_site_url'] ? $settings['nzd_site_url'] : '(not set)',
+			'Connection'       => $settings['connection_status'] . ( '' !== $settings['last_success'] ? ' (last success ' . $settings['last_success'] . ' UTC)' : '' ),
+			'Generator'        => ! empty( $settings['enabled'] ) ? 'enabled' : 'disabled',
+			'Session lifetime' => (int) $settings['session_ttl'] . 's (NZDWorld max ' . (int) $settings['max_session_seconds'] . 's)',
+		);
 
 		$template = NZD_LG_DIR . 'templates/admin-settings.php';
 		if ( is_readable( $template ) ) {

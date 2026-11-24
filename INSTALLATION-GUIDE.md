@@ -195,10 +195,16 @@ Then enable the generator on the NZDWorld side (step 3.5) and click
   `https://blog.example.com/?nzdworld_token=<token>` instead — nothing to do.
 * If you change permalinks or move the site, run **Save & Test Connection**
   again so NZDWorld stores the new entry URL.
-* Page-cache plugins: pages containing the popup send `nocache_headers()` and set
-  `DONOTCACHEPAGE`. The handoff URL itself is unique per token, so it is never
-  cached. If you use a full-page cache, exclude URLs with `nzd_gen=` from
-  caching.
+* Page-cache plugins: generator requests set `DONOTCACHEPAGE` on `init` and send
+  `nocache_headers()`. The handoff URL itself is unique per token, so it is never
+  cached. If you use a full-page cache, additionally exclude URLs with `nzd_gen=`
+  from caching, and exclude the article page from "ignore query strings" modes —
+  a cached article cannot run the detection code and therefore cannot show the
+  popup.
+* The plugin sets two short-lived HttpOnly cookies on the handoff: `nzd_lg_v`
+  (visitor binding) and `nzd_lg_s` (the opaque session id). The second one lets
+  the popup survive a canonical redirect, a security plugin or a cache that
+  strips `?nzd_gen=`. Neither contains an API key or a download URL.
 
 ---
 
@@ -252,6 +258,11 @@ before.
 | "PHP OpenSSL is missing" notice | PHP `openssl` extension unavailable | Enable `openssl` on the host |
 | "This site is not using HTTPS" | WordPress `home_url()` is `http://` | Enable TLS and update the WordPress address |
 | Handoff silently falls back to the direct link | Integration enabled but not operational | Link Generator page shows the exact reason ("Last handoff problem") |
+| Redirect to an article works, but no popup appears | The article request lost the `nzd_gen` argument, the session expired, the visitor cookie was blocked, or a page cache served the article | While logged in as an administrator open the article with `?nzd_debug=1`; a black panel lists the exact detection result. `?nzd_preview=1` forces the popup so you can rule out theme/JavaScript problems. The plugin's Diagnostics card also lists the most recent sessions |
+| `?nzd_debug=1` shows "no session row for this identifier" | Session already redeemed/expired, or the WordPress table was cleared | Start a new handoff from NZDWorld; check the Diagnostics table for the latest sessions |
+| `?nzd_debug=1` shows "visitor binding failed" | Browser cookies blocked, or the request came from a different network (proxy/CDN) after the handoff | Allow cookies for the site; the plugin falls back to the network address for 120 s only |
+| `?nzd_debug=1` shows "wrong page" | A redirect/plugin changed the article URL, or the post was edited | Check that the plugin's random article still resolves to the same post ID |
+| `?nzd_preview=1` shows no popup either | Theme does not call `wp_body_open()` or `wp_footer()`, or a JavaScript optimisation plugin broke `generator.js` | Switch to a standard theme temporarily, or exclude the plugin's assets from "combine/defer JavaScript" |
 | `Forbidden (403) CSRF verification failed … Origin checking failed - null` | The admin page was submitted from an **opaque origin**: a sandboxed hosting-panel preview iframe, an in-app browser (Facebook/Instagram/etc.) or a page opened from `file://`. The browser sends the literal header `Origin: null`, which Django rejects before checking the CSRF token | Update to this build (the Control Center and the private Django admin now normalise an explicit `null` origin while still requiring the CSRF token). Best practice: open the admin directly in a normal browser tab. If it still fails, check that cookies are not blocked for the site |
 | Django error pages show a full traceback / settings | `DEBUG=True` in production | Set `DEBUG=False` in `.env` and restart. DEBUG must never be on for a public site |
 

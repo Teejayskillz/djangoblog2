@@ -3,7 +3,7 @@
  * Plugin Name:       NZDWorld Link Generator
  * Plugin URI:        https://nzdworld.com/
  * Description:       Receives secure download handoffs from NZDWorld, shows a countdown generator popup on a random published job article, and continues the download after the countdown.
- * Version:           1.0.0
+ * Version:           1.0.2
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            NZDWorld
@@ -21,7 +21,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NZD_LG_VERSION', '1.0.0' );
+define( 'NZD_LG_VERSION', '1.0.2' );
 define( 'NZD_LG_FILE', __FILE__ );
 define( 'NZD_LG_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NZD_LG_URL', plugin_dir_url( __FILE__ ) );

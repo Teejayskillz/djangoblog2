@@ -14,15 +14,35 @@ COMMENT_MIN_LENGTH = 3
 
 class CommentForm(forms.ModelForm):
     """
-    Comment form for logged-in users.
+    Comment form for both logged-in users and guests.
 
-    Only the comment body is user-editable: the author (name/email) comes from
-    the authenticated account, never from the browser. The `website` field is a
-    honeypot - it is hidden with CSS and real users never fill it in.
+    If the user is authenticated, the author (name/email) comes from their account.
+    If the user is anonymous, they can provide a display name (optional, defaults to Guest)
+    and an optional email.
+    The `website` field is a honeypot - it is hidden with CSS and real users never fill it in.
     """
 
     MAX_LENGTH = COMMENT_MAX_LENGTH
     MIN_LENGTH = COMMENT_MIN_LENGTH
+
+    name = forms.CharField(
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={
+            'placeholder': 'Your Name (optional, defaults to Guest)',
+            'class': 'form-control',
+            'maxlength': '100',
+        }),
+        label='Name',
+    )
+    email = forms.EmailField(
+        required=False,
+        widget=forms.EmailInput(attrs={
+            'placeholder': 'Your Email (optional, not displayed publicly)',
+            'class': 'form-control',
+        }),
+        label='Email',
+    )
 
     website = forms.CharField(
         required=False,
@@ -40,9 +60,14 @@ class CommentForm(forms.ModelForm):
     form_token = forms.CharField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, **kwargs):
+        self.user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
         if not self.is_bound:
             self.fields['form_token'].initial = make_form_token()
+        if self.user and self.user.is_authenticated:
+            # Authenticated users don't need manual name/email inputs
+            self.fields.pop('name', None)
+            self.fields.pop('email', None)
 
     class Meta:
         model = Comment

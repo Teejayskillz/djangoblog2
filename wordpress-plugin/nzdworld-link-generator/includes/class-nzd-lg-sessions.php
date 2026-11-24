@@ -299,6 +299,25 @@ final class NZD_LG_Sessions {
 	}
 
 	/**
+	 * Newest sessions, for the admin diagnostics card.
+	 *
+	 * @param int $limit Maximum rows (1-100).
+	 * @return array[]
+	 */
+	public static function recent( $limit = 10 ) {
+		global $wpdb;
+
+		$limit = max( 1, min( 100, (int) $limit ) );
+		$table = self::table();
+		$rows  = $wpdb->get_results(
+			"SELECT * FROM {$table} ORDER BY id DESC LIMIT {$limit}",
+			ARRAY_A
+		);
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * Whether a session is still within its lifetime and not finished.
 	 *
 	 * @param array $session Session row.

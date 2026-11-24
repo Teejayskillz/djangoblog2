@@ -823,14 +823,20 @@
         <div class="main-wrapper">
             {% include 'core/includes/header.html' %}
 
+            {% if ads_by_slug.header1 or ads_by_slug.header2 %}
             <div class="ad-section">
+                {% if ads_by_slug.header1 %}
                 <div class="ad-slot-container">
                     {{ ads_by_slug.header1|safe }}
                 </div>
+                {% endif %}
+                {% if ads_by_slug.header2 %}
                 <div class="ad-slot-container">
                     {{ ads_by_slug.header2|safe }}
                 </div>
+                {% endif %}
             </div>
+            {% endif %}
 
             <div class="content-area">
                 {% if messages %}
@@ -852,6 +858,7 @@
                     </div>
                     <div class="col-lg-4">
                         {% block sidebar %}
+                        {% if ads_by_slug.sidebar1 %}
                         <div class="sidebar-section">
                             <h4><i class="fas fa-ad"></i> Sponsored</h4>
                             <div class="text-center"
@@ -859,6 +866,7 @@
                                 {{ ads_by_slug.sidebar1|safe }}
                             </div>
                         </div>
+                        {% endif %}
 
                         <div class="sidebar-section">
                             <h4><i class="fas fa-fire"></i> Trending</h4>

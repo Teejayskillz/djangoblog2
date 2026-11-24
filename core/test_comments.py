@@ -89,32 +89,45 @@ class PublicCommentReadingTests(CommentTestBase):
 
         self.assertContains(response, 'No comments yet')
 
-    def test_logged_out_visitor_sees_login_and_register_calls_to_action(self):
+    def test_logged_out_visitor_sees_comment_form_without_requiring_account(self):
         response = self.client.get(self.url)
 
-        self.assertContains(response, 'Log in to comment')
-        self.assertContains(response, 'Create an account')
-        self.assertContains(response, f'{reverse("login")}?next={self.url}')
+        self.assertContains(response, 'Leave a Comment')
+        self.assertContains(response, 'No account required.')
+        self.assertNotContains(response, 'Log in to comment')
 
 
 class CommentSubmissionTests(CommentTestBase):
-    def test_logged_out_visitor_cannot_post_a_comment(self):
+    def test_logged_out_visitor_can_post_a_comment_without_account(self):
         self.logout()
 
-        response = self.client.post(self.url, {'comment': 'Sneaky anonymous comment'})
+        response = self.client.post(self.url, {
+            'comment': 'Awesome guest comment!',
+            'name': 'Visitor 123',
+            'email': 'guest@example.com'
+        })
 
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(response['Location'].startswith(reverse('login')))
-        self.assertIn(f'next={self.url}', response['Location'])
-        self.assertEqual(Comment.objects.count(), 0)
+        self.assertTrue(response['Location'].endswith(f'{self.url}#comments'))
+        self.assertEqual(Comment.objects.count(), 1)
+        comment = Comment.objects.get()
+        self.assertIsNone(comment.user)
+        self.assertEqual(comment.name, 'Visitor 123')
+        self.assertEqual(comment.email, 'guest@example.com')
+        self.assertEqual(comment.comment, 'Awesome guest comment!')
+        self.assertFalse(comment.is_approved)
 
-    def test_logged_out_post_redirect_returns_to_the_post(self):
+    def test_guest_comment_defaults_to_guest_name_when_omitted(self):
         self.logout()
 
-        response = self.client.post(self.url, {'comment': 'Try again'}, follow=True)
+        response = self.client.post(self.url, {
+            'comment': 'Anonymous guest comment without name'
+        })
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Please log in to join the discussion.')
+        self.assertEqual(response.status_code, 302)
+        comment = Comment.objects.get()
+        self.assertIsNone(comment.user)
+        self.assertEqual(comment.name, 'Guest')
 
     def test_logged_in_user_can_submit_a_comment(self):
         response = self.client.post(self.url, {'comment': '  Great movie, thanks!  '})

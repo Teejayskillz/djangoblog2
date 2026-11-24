@@ -1,5 +1,18 @@
 /*
  * NZDWorld Link Generator - popup styles.
+ *
+ * Design notes
+ * ------------
+ * The popup is deliberately "glass without blur": no backdrop-filter anywhere,
+ * only a very light scrim, and a translucent surface that lets the page show
+ * through. It also inherits the site's own font so it reads as part of the
+ * theme instead of a separate widget.
+ *
+ * Every colour is a CSS custom property on the overlay, so a site owner can
+ * adjust the look without touching the rest of the stylesheet, e.g.:
+ *
+ *   .nzd-lg-overlay { --nzd-lg-surface: rgba(255,255,255,0.72); --nzd-lg-text: #111827; }
+ *
  * Self-contained (no framework) and scoped to the .nzd-lg- classes.
  */
 
@@ -7,6 +20,23 @@
 .nzd-lg-overlay *,
 .nzd-lg-reopen {
 	box-sizing: border-box;
+}
+
+.nzd-lg-overlay,
+.nzd-lg-reopen {
+	--nzd-lg-scrim: rgba(4, 8, 18, 0.28);
+	--nzd-lg-surface: rgba(11, 17, 32, 0.62);
+	--nzd-lg-surface-strong: rgba(11, 17, 32, 0.82);
+	--nzd-lg-border: rgba(255, 255, 255, 0.16);
+	--nzd-lg-text: #f8fafc;
+	--nzd-lg-muted: rgba(229, 236, 246, 0.86);
+	--nzd-lg-faint: rgba(203, 213, 225, 0.72);
+	--nzd-lg-accent: #7cb3ff;
+	--nzd-lg-accent-strong: #2563eb;
+	--nzd-lg-ring-track: rgba(255, 255, 255, 0.16);
+	--nzd-lg-danger-bg: rgba(127, 29, 29, 0.55);
+	--nzd-lg-danger-text: #fecaca;
+	--nzd-lg-shadow: 0 24px 60px rgba(2, 6, 23, 0.35), 0 2px 10px rgba(2, 6, 23, 0.18);
 }
 
 .nzd-lg-overlay {
@@ -17,9 +47,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: 20px;
-	background: rgba(8, 12, 22, 0.72);
-	-webkit-backdrop-filter: blur(3px);
-	backdrop-filter: blur(3px);
+	background: var(--nzd-lg-scrim);
 	-webkit-animation: nzd-lg-fade-in 0.22s ease-out;
 	animation: nzd-lg-fade-in 0.22s ease-out;
 }
@@ -38,12 +66,13 @@
 	max-height: calc(100vh - 40px);
 	overflow-y: auto;
 	padding: 30px 26px 26px;
+	border: 1px solid var(--nzd-lg-border);
 	border-radius: 18px;
-	background: #ffffff;
-	color: #111827;
-	box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45), 0 2px 8px rgba(2, 6, 23, 0.15);
+	background: var(--nzd-lg-surface);
+	color: var(--nzd-lg-text);
+	box-shadow: var(--nzd-lg-shadow);
 	text-align: center;
-	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-family: inherit;
 	font-size: 15px;
 	line-height: 1.55;
 	-webkit-animation: nzd-lg-pop 0.26s cubic-bezier(0.16, 1, 0.3, 1);
@@ -65,7 +94,7 @@
 	border: 0;
 	border-radius: 50%;
 	background: transparent;
-	color: #6b7280;
+	color: var(--nzd-lg-faint);
 	font-size: 24px;
 	line-height: 1;
 	cursor: pointer;
@@ -74,12 +103,26 @@
 
 .nzd-lg-close:hover,
 .nzd-lg-close:focus-visible {
-	background: #f3f4f6;
-	color: #111827;
+	background: rgba(255, 255, 255, 0.14);
+	color: var(--nzd-lg-text);
 }
 
 .nzd-lg-head {
 	margin-bottom: 18px;
+}
+
+.nzd-lg-preview {
+	display: inline-block;
+	margin: 0 0 12px;
+	padding: 4px 10px;
+	border: 1px solid rgba(245, 158, 11, 0.35);
+	border-radius: 999px;
+	background: rgba(245, 158, 11, 0.16);
+	color: #fcd34d;
+	font-size: 11.5px;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
 }
 
 .nzd-lg-logo {
@@ -96,6 +139,7 @@
 .nzd-lg-logo-fallback {
 	background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
 	color: #ffffff;
+	box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
 }
 
 .nzd-lg-title {
@@ -104,12 +148,12 @@
 	line-height: 1.3;
 	font-weight: 700;
 	letter-spacing: -0.01em;
-	color: #0f172a;
+	color: var(--nzd-lg-text);
 }
 
 .nzd-lg-desc {
 	margin: 0;
-	color: #4b5563;
+	color: var(--nzd-lg-muted);
 	font-size: 14px;
 }
 
@@ -129,13 +173,13 @@
 
 .nzd-lg-ring-track {
 	fill: none;
-	stroke: #eef2f7;
+	stroke: var(--nzd-lg-ring-track);
 	stroke-width: 9;
 }
 
 .nzd-lg-ring-value {
 	fill: none;
-	stroke: #2563eb;
+	stroke: var(--nzd-lg-accent);
 	stroke-width: 9;
 	stroke-linecap: round;
 	stroke-dasharray: 326.73;
@@ -152,14 +196,14 @@
 	font-size: 34px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
-	color: #0f172a;
+	color: var(--nzd-lg-text);
 }
 
 .nzd-lg-progress {
 	width: 100%;
 	height: 8px;
 	border-radius: 999px;
-	background: #eef2f7;
+	background: var(--nzd-lg-ring-track);
 	overflow: hidden;
 }
 
@@ -168,21 +212,21 @@
 	width: 0;
 	height: 100%;
 	border-radius: 999px;
-	background: linear-gradient(90deg, #2563eb, #0ea5e9);
+	background: linear-gradient(90deg, var(--nzd-lg-accent-strong), var(--nzd-lg-accent));
 	transition: width 0.28s linear;
 }
 
 .nzd-lg-status {
 	margin: 14px 0 0;
 	font-size: 13.5px;
-	color: #6b7280;
+	color: var(--nzd-lg-muted);
 }
 
 .nzd-lg-status-seconds {
 	display: block;
 	margin-top: 2px;
 	font-size: 12px;
-	color: #9ca3af;
+	color: var(--nzd-lg-faint);
 }
 
 .nzd-lg-ready {
@@ -196,16 +240,17 @@
 	width: 56px;
 	height: 56px;
 	margin-bottom: 10px;
+	border: 1px solid rgba(134, 239, 172, 0.32);
 	border-radius: 50%;
-	background: #dcfce7;
-	color: #15803d;
+	background: rgba(34, 197, 94, 0.18);
+	color: #86efac;
 	-webkit-animation: nzd-lg-pop 0.3s ease-out;
 	animation: nzd-lg-pop 0.3s ease-out;
 }
 
 .nzd-lg-ready-text {
 	margin: 0 0 16px;
-	color: #374151;
+	color: var(--nzd-lg-muted);
 	font-size: 14px;
 }
 
@@ -216,23 +261,29 @@
 	width: 100%;
 	min-height: 50px;
 	padding: 14px 22px;
-	border: 0;
+	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 12px;
-	background: linear-gradient(135deg, #2563eb, #1d4ed8);
+	background: linear-gradient(135deg, #3b82f6, #1d4ed8);
 	color: #ffffff !important;
+	font-family: inherit;
 	font-size: 16px;
 	font-weight: 600;
 	line-height: 1.2;
 	text-decoration: none !important;
 	cursor: pointer;
-	box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+	box-shadow: 0 10px 24px rgba(37, 99, 235, 0.32);
 	transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
 }
 
 .nzd-lg-button:hover:not(:disabled),
 .nzd-lg-button:focus-visible {
 	transform: translateY(-1px);
-	box-shadow: 0 14px 28px rgba(37, 99, 235, 0.34);
+	box-shadow: 0 14px 28px rgba(37, 99, 235, 0.38);
+}
+
+.nzd-lg-button:focus-visible {
+	outline: 2px solid rgba(255, 255, 255, 0.65);
+	outline-offset: 2px;
 }
 
 .nzd-lg-button:active:not(:disabled) {
@@ -251,9 +302,10 @@
 .nzd-lg-error-text {
 	margin: 0 0 16px;
 	padding: 12px 14px;
+	border: 1px solid rgba(248, 113, 113, 0.3);
 	border-radius: 10px;
-	background: #fef2f2;
-	color: #991b1b;
+	background: var(--nzd-lg-danger-bg);
+	color: var(--nzd-lg-danger-text);
 	font-size: 14px;
 	text-align: left;
 }
@@ -266,7 +318,7 @@
 }
 
 .nzd-lg-link {
-	color: #2563eb;
+	color: var(--nzd-lg-accent);
 	font-size: 13.5px;
 	text-decoration: underline;
 	text-underline-offset: 2px;
@@ -276,8 +328,8 @@
 	margin: 14px 0 0;
 	padding: 10px 12px;
 	border-radius: 8px;
-	background: #fef3c7;
-	color: #92400e;
+	background: rgba(245, 158, 11, 0.16);
+	color: #fcd34d;
 	font-size: 13px;
 }
 
@@ -287,14 +339,15 @@
 	bottom: 18px;
 	z-index: 2147482999;
 	padding: 12px 18px;
-	border: 0;
+	border: 1px solid var(--nzd-lg-border);
 	border-radius: 999px;
-	background: #111827;
-	color: #ffffff;
+	background: var(--nzd-lg-surface-strong);
+	color: var(--nzd-lg-text);
+	font-family: inherit;
 	font-size: 13.5px;
 	font-weight: 600;
 	cursor: pointer;
-	box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35);
+	box-shadow: var(--nzd-lg-shadow);
 }
 
 .nzd-lg-reopen[hidden] {
