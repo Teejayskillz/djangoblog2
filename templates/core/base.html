@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>{% block title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:"Movies, Series & Sports Streaming" }}{% endif %}{% endblock %} - Nzdworld</title>
+    <title>{% block title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:"Media Guide for Movies, Series and Entertainment" }}{% endif %}{% endblock %} - Nzdworld</title>
 
     <meta name="description"
         content="{% block meta_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
@@ -21,7 +21,7 @@
     <meta property="og:url" content="{{ canonical_url }}">
 
     <meta property="og:title"
-        content="{% block og_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Movies, Series & Sports Streaming' }}{% endif %}{% endblock %} - Nzdworld">
+        content="{% block og_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - Nzdworld">
 
     <meta property="og:description"
         content="{% block og_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
@@ -47,7 +47,7 @@
     {# Twitter Card Tags #}
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title"
-        content="{% block twitter_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Movies, Series & Sports Streaming' }}{% endif %}{% endblock %} - Nzdworld">
+        content="{% block twitter_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - Nzdworld">
     <meta name="twitter:url" content="{{ canonical_url }}">
     <meta name="twitter:description"
         content="{% block twitter_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
