@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>{% block title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:"Media Guide for Movies, Series and Entertainment" }}{% endif %}{% endblock %} - Nzdworld</title>
+    <title>{% block title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:"Media Guide for Movies, Series and Entertainment" }}{% endif %}{% endblock %} - {{ site_name|default:"Nzdworld" }}</title>
 
     <meta name="description"
         content="{% block meta_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
@@ -16,18 +16,18 @@
 
     <!-- Open Graph Tags (Facebook, WhatsApp, LinkedIn) -->
     <meta property="og:locale" content="en_US">
-    <meta property="og:site_name" content="Nzdworld">
+    <meta property="og:site_name" content="{{ site_name|default:'Nzdworld' }}">
     <meta property="og:type" content="{% if post %}article{% else %}website{% endif %}">
     <meta property="og:url" content="{{ canonical_url }}">
 
     <meta property="og:title"
-        content="{% block og_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - Nzdworld">
+        content="{% block og_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - {{ site_name|default:'Nzdworld' }}">
 
     <meta property="og:description"
         content="{% block og_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
 
     <meta property="og:image" content="{% block og_image %}{{ thumbnail_absolute_url|default:default_social_image }}{% endblock %}">
-    <meta property="og:image:alt" content="{{ post.title|default:'Nzdworld' }}">
+    <meta property="og:image:alt" content="{{ post.title|default:site_name|default:'Nzdworld' }}">
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8W2ZWQYVMQ"></script>
@@ -47,7 +47,7 @@
     {# Twitter Card Tags #}
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title"
-        content="{% block twitter_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - Nzdworld">
+        content="{% block twitter_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - {{ site_name|default:'Nzdworld' }}">
     <meta name="twitter:url" content="{{ canonical_url }}">
     <meta name="twitter:description"
         content="{% block twitter_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">

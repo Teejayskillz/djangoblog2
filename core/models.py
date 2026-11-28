@@ -527,6 +527,56 @@ class Subscriber(models.Model):
         return self.email 
 
 
+class SiteSetting(models.Model):
+    """
+    Editable site configuration (name, tagline, etc.) managed via admin panel.
+    Singleton pattern - ensures only one settings row exists.
+    """
+    site_name = models.CharField(
+        max_length=100,
+        default="Nzdworld",
+        help_text="The display name of the site (e.g. Nzdworld)."
+    )
+    tagline = models.CharField(
+        max_length=255,
+        default="Movies Update & Entertainment Media",
+        help_text="Site tagline displayed in the header."
+    )
+
+    class Meta:
+        verbose_name = "Site Setting"
+        verbose_name_plural = "Site Settings"
+
+    def __str__(self):
+        return f"{self.site_name} Settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+        from django.core.cache import cache
+        cache.delete('cc:site_setting:v1')
+
+    @classmethod
+    def get_settings(cls):
+        from django.core.cache import cache
+        cached = cache.get('cc:site_setting:v1')
+        if cached is not None:
+            return cached
+        try:
+            setting, _ = cls.objects.get_or_create(
+                pk=1,
+                defaults={
+                    'site_name': 'Nzdworld',
+                    'tagline': 'Movies Update & Entertainment Media'
+                }
+            )
+        except Exception:
+            # Fallback before migration or in unexpected state
+            return cls(site_name='Nzdworld', tagline='Movies Update & Entertainment Media')
+        cache.set('cc:site_setting:v1', setting, 300)
+        return setting 
+
+
 # ---------------------------------------------------------------------------
 # Optional External Link Generator integration (WordPress handoff).
 #

@@ -9,7 +9,7 @@ from django.contrib import messages, admin
 import os
 import csv
 from django_ckeditor_5.widgets import CKEditor5Widget
-from .models import Post, Subscriber,Category, Comment, HomepageSection, DownloadQuality, Subtitle, Page, Media 
+from .models import Post, Subscriber,Category, Comment, HomepageSection, DownloadQuality, Subtitle, Page, Media, SiteSetting 
 
 # WordPress Import Form and Functionality
 class ImportForm(forms.Form):
@@ -59,12 +59,14 @@ class PostAdminForm(forms.ModelForm):
 class QualityInline(admin.TabularInline):
     model = DownloadQuality
     extra = 1
-    fields = ('quality', 'download_url', 'filename_mode', 'requested_filename', 'is_premium')
+    fields = ('quality', 'download_url', 'download_count', 'filename_mode', 'requested_filename', 'is_premium')
+    readonly_fields = ('download_count',)
 
 class SubtitleInline(admin.TabularInline):
     model = Subtitle
     extra = 1
-    fields = ('language', 'download_url', 'is_auto_generated')
+    fields = ('language', 'download_url', 'download_count', 'is_auto_generated')
+    readonly_fields = ('download_count',)
 
 # blog/admin.py
 import json
@@ -451,6 +453,18 @@ class SubscriberAdmin(admin.ModelAdmin):
     search_fields = ['email']
 
     # Your custom methods (get_urls, import_view, etc.) go here
+
+
+@admin.register(SiteSetting)
+class SiteSettingAdmin(admin.ModelAdmin):
+    list_display = ('site_name', 'tagline')
+
+    def has_add_permission(self, request):
+        # Only allow 1 instance of SiteSetting
+        return not SiteSetting.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 # ---------------------------------------------------------------------------

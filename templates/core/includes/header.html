@@ -204,9 +204,9 @@
       <!-- Logo Section -->
       <div class="logo-section text-center text-lg-start">
         <div class="m-0">
-          <a href="{% url 'home' %}" class="logo-brand text-decoration-none">NZDWORLD</a>
+          <a href="{% url 'home' %}" class="logo-brand text-decoration-none">{{ site_name|default:"NZDWORLD" }}</a>
         </div>
-        <small class="tagline">Movies Update & Entertainment Media</small>
+        <small class="tagline">{{ site_tagline|default:"Movies Update & Entertainment Media" }}</small>
       </div>
 
       <!-- Search -->

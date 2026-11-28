@@ -359,8 +359,8 @@
             <div class="col-lg-4 col-md-6 mb-4">
                 <div class="footer-section">
                     <div class="footer-brand">
-                        <div class="footer-logo">NZD</div>
-                        <div class="brand-text">Nzdworld</div>
+                        <div class="footer-logo">{{ site_name|default:"NZD"|slice:":3" }}</div>
+                        <div class="brand-text">{{ site_name|default:"Nzdworld" }}</div>
                     </div>
                     <p class="footer-description">
                         🎬 Your premier destination for movies, TV series, and entertainment news.
@@ -430,7 +430,7 @@
         <hr class="footer-divider">
         <div class="copyright-section">
             <div class="copyright-main">
-                &copy; {% now "Y" %} <strong>Nzdworld</strong> - All rights reserved.
+                &copy; {% now "Y" %} <strong>{{ site_name|default:"Nzdworld" }}</strong> - All rights reserved.
                 Made with ❤️ for movie lovers worldwide. You can get stunning website templates from my site.
             </div>
             <div class="disclaimer">

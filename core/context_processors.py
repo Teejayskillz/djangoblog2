@@ -125,6 +125,7 @@ def site_meta(request):
     and never contain the query string, except for list pagination where each
     page is a distinct set of posts.
     """
+    from .models import SiteSetting
     from .seo import (
         DEFAULT_DESCRIPTION,
         absolute_url,
@@ -144,8 +145,14 @@ def site_meta(request):
 
     is_search = url_name == 'search' or bool((request.GET.get('q') or '').strip())
 
+    site_setting = SiteSetting.get_settings()
+    site_name = site_setting.site_name
+    tagline = site_setting.tagline
+
     return {
         'site_url': site_root(),
+        'site_name': site_name,
+        'site_tagline': tagline,
         'canonical_url': canonical_url,
         'default_meta_description': DEFAULT_DESCRIPTION,
         'default_social_image': default_social_image(),
