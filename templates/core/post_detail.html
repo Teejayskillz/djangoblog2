@@ -72,7 +72,7 @@
         {% if user_has_subscription %}{{ post.content|tokenize_cdn_links:vip_token|safe }}{% else %}{{ post.content|safe }}{% endif %}
     </div>
 
-
+<!--
     {% if show_download_section %}
     <div class="download-section">
         <h4 class="section-title">
@@ -128,6 +128,8 @@
         </div>
     </div>
     {% endif %}
+
+    -->
 
     <div class="share-buttons mt-5">
         <h5>Share this post:</h5>
