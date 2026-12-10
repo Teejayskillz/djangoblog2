@@ -51,8 +51,13 @@ def absolute_url(path):
 
 
 def default_social_image():
-    static_url = getattr(settings, 'STATIC_URL', '/static/')
-    return absolute_url(f'{static_url.rstrip("/")}/images/default_thumbnail.jpg')
+    return absolute_url(getattr(settings, 'SEO_SOCIAL_IMAGE_URL', '/static/images/default_thumbnail.jpg'))
+
+
+def format_title(title):
+    template = getattr(settings, 'SEO_TITLE_TEMPLATE', '{title} | {site_name}')
+    site_name = getattr(settings, 'SEO_SITE_NAME', 'NZDWorld')
+    return truncate(template.replace('{title}', _clean_text(title)).replace('{site_name}', site_name), 255)
 
 
 def _clean_text(value):
@@ -85,10 +90,14 @@ def post_meta_description(post, max_length=MAX_DESCRIPTION_LENGTH):
     site-wide fallback. Never empty, never duplicated across posts that have
     different content.
     """
-    for candidate in (_clean_text(post.excerpt), _clean_text(post.content)):
+    for candidate in (
+        _clean_text(getattr(post, 'seo_description', '')),
+        _clean_text(getattr(post, 'excerpt', '')),
+        _clean_text(post.content),
+    ):
         if len(candidate) >= 25:
             return truncate(candidate, max_length)
-    return DEFAULT_DESCRIPTION
+    return getattr(settings, 'SEO_DEFAULT_DESCRIPTION', DEFAULT_DESCRIPTION)
 
 
 def post_author_name(post):
@@ -109,7 +118,8 @@ def build_article_json_ld(post, canonical_url, image_url):
         'description': post_meta_description(post, 300),
         'url': canonical_url,
         'datePublished': post.published_date.isoformat() if post.published_date else None,
-        'inLanguage': 'en',
+        'dateModified': post.updated_at.isoformat() if getattr(post, 'updated_at', None) else None,
+        'inLanguage': getattr(settings, 'LANGUAGE_CODE', 'en').split('-')[0],
     }
 
     if image_url:
@@ -163,18 +173,18 @@ def build_site_json_ld():
             {
                 '@type': 'Organization',
                 '@id': organization_id,
-                'name': 'NZDWorld',
+                'name': getattr(settings, 'SEO_SITE_NAME', 'NZDWorld'),
                 'url': f'{root}/',
                 'logo': {
                     '@type': 'ImageObject',
-                    'url': absolute_url(f'{getattr(settings, "STATIC_URL", "/static/").rstrip("/")}/images/apple-touch-icon.png'),
+                    'url': absolute_url(getattr(settings, 'SEO_LOGO_URL', '/static/images/apple-touch-icon.png')),
                 },
             },
             {
                 '@type': 'WebSite',
                 '@id': f'{root}/#website',
                 'url': f'{root}/',
-                'name': 'NZDWorld',
+                'name': getattr(settings, 'SEO_SITE_NAME', 'NZDWorld'),
                 'inLanguage': 'en',
                 'publisher': {'@id': organization_id},
             },

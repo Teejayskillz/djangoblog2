@@ -19,6 +19,10 @@ from django.contrib.auth.hashers import make_password, check_password, identify_
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    seo_title = models.CharField(max_length=255, blank=True)
+    seo_description = models.TextField(blank=True)
+    noindex = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name
@@ -38,6 +42,15 @@ class Post(models.Model):
         null=True,
         help_text="(e.g., 'Henry Danger S1 EP20 - Series Download'). If left blank, the main title will be used."
     )
+    seo_focus_keyphrase = models.CharField(max_length=200, blank=True)
+    seo_description = models.TextField(blank=True)
+    social_title = models.CharField(max_length=255, blank=True)
+    social_description = models.TextField(blank=True)
+    social_image = models.URLField(blank=True)
+    canonical_url = models.URLField(blank=True)
+    noindex = models.BooleanField(default=False)
+    nofollow = models.BooleanField(default=False)
+    featured_image_alt = models.CharField(max_length=255, blank=True)
     shared_via_email = models.BooleanField(default=False)
 
     thumbnail = ResizedImageField(
@@ -94,6 +107,7 @@ class Post(models.Model):
     category = models.ForeignKey("Category", on_delete=models.SET_NULL, null=True)
     tags = TaggableManager()
     published_date = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     is_published = models.BooleanField(default=True)
 
     def set_password(self, raw_password):
@@ -155,7 +169,13 @@ class Post(models.Model):
         if self.subtitle_url and not is_shortened(self.subtitle_url):
             self.subtitle_url = shorten_url(self.subtitle_url, f"{self.title} Subtitle")
 
+        update_fields = kwargs.get('update_fields')
+        previous_slug = None
+        if self.pk and (update_fields is None or 'slug' in update_fields):
+            previous_slug = Post.objects.filter(pk=self.pk).values_list('slug', flat=True).first()
         super().save(*args, **kwargs)
+        if previous_slug and previous_slug != self.slug and not Post.objects.filter(slug=previous_slug).exclude(pk=self.pk).exists():
+            PostSlugRedirect.objects.update_or_create(old_slug=previous_slug, defaults={'post': self})
 
     def get_absolute_url(self):
         return reverse("post_detail", kwargs={
@@ -169,6 +189,15 @@ class Post(models.Model):
     @property
     def get_page_title(self):
         return self.seo_title if self.seo_title else self.title
+
+
+class PostSlugRedirect(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='slug_redirects')
+    old_slug = models.SlugField(max_length=200, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.old_slug} -> {self.post.slug}'
 
     
 class Comment(models.Model):
@@ -394,11 +423,17 @@ class Page(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200, unique=True)
     content = CKEditor5Field('Content', config_name='default')
+    seo_title = models.CharField(max_length=255, blank=True)
+    seo_description = models.TextField(blank=True)
+    canonical_url = models.URLField(blank=True)
+    noindex = models.BooleanField(default=False)
+    nofollow = models.BooleanField(default=False)
     published_date = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     is_published = models.BooleanField(default=True)
 
     def get_absolute_url(self):
-        return reverse('page_detail', kwargs={'slug': self.slug})
+        return reverse('page_view', kwargs={'slug': self.slug})
 
     class Meta:
         ordering = ['-published_date']
@@ -411,7 +446,26 @@ class Page(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.title)
+        update_fields = kwargs.get('update_fields')
+        previous_slug = None
+        if self.pk and (update_fields is None or 'slug' in update_fields):
+            previous_slug = Page.objects.filter(pk=self.pk).values_list('slug', flat=True).first()
         super().save(*args, **kwargs)
+        if (
+            previous_slug and previous_slug != self.slug
+            and not Page.objects.filter(slug=previous_slug).exclude(pk=self.pk).exists()
+            and not Post.objects.filter(slug=previous_slug).exists()
+        ):
+            PageSlugRedirect.objects.update_or_create(old_slug=previous_slug, defaults={'page': self})
+
+
+class PageSlugRedirect(models.Model):
+    page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name='slug_redirects')
+    old_slug = models.SlugField(max_length=200, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.old_slug} -> {self.page.slug}'
 
 
 class Media(models.Model):

@@ -38,6 +38,21 @@ class PostAdminForm(forms.ModelForm):
         model = Post
         fields = '__all__'
 
+    class Media:
+        js = ('core/js/seo-editor.js',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.conf import settings
+        import json
+        self.fields['slug'].widget.attrs.update({
+            'data-seo-site-root': settings.SITE_URL,
+            'data-seo-site-name': settings.SEO_SITE_NAME,
+            'data-seo-url-pattern': '/{category}/{slug}/',
+            'data-seo-categories': json.dumps(dict(Category.objects.values_list('pk', 'slug'))),
+            'data-seo-post-id': self.instance.pk or '',
+        })
+
     def clean(self):
         cleaned = super().clean()
         raw = self.data.get("tags")
@@ -159,6 +174,19 @@ class PostAdmin(admin.ModelAdmin):
                 'is_password_protected',
                 'password'
             )
+        }),
+        ('SEO and social preview', {
+            'fields': (
+                'seo_focus_keyphrase',
+                'seo_description',
+                'canonical_url',
+                'social_title',
+                'social_description',
+                'social_image',
+                'featured_image_alt',
+                'noindex',
+                'nofollow',
+            ),
         }),
         ('Download Settings', {
             'fields': (
@@ -391,7 +419,10 @@ class PageAdmin(admin.ModelAdmin):
     list_filter = ('is_published',)
     fieldsets = (
         (None, {
-            'fields': ('title', 'slug', 'content', 'is_published')
+            'fields': (
+                'title', 'slug', 'content', 'seo_title', 'seo_description',
+                'canonical_url', 'noindex', 'nofollow', 'is_published',
+            )
         }),
     )
     

@@ -415,6 +415,18 @@ LOGOUT_URL = 'logout'
 # always resolve to the same canonical host. Override with the SITE_URL env var.
 # ---------------------------------------------------------------------------
 SITE_URL = os.getenv('SITE_URL', 'https://nzdworld.com').rstrip('/')
+SEO_SITE_NAME = os.getenv('SEO_SITE_NAME', 'NZDWorld')
+SEO_TITLE_TEMPLATE = os.getenv('SEO_TITLE_TEMPLATE', '{title} | {site_name}')
+SEO_DEFAULT_DESCRIPTION = os.getenv(
+    'SEO_DEFAULT_DESCRIPTION',
+    'NZDWorld - movies, series and sports streaming updates with download links, subtitles and VIP ad-free access.',
+)
+SEO_LOGO_URL = os.getenv('SEO_LOGO_URL', '/static/images/apple-touch-icon.png')
+SEO_SOCIAL_IMAGE_URL = os.getenv('SEO_SOCIAL_IMAGE_URL', '/static/images/default_thumbnail.jpg')
+SEO_NOINDEX = os.getenv('SEO_NOINDEX', 'true' if DEBUG else 'false').strip().lower() in (
+    '1', 'true', 'yes', 'on',
+)
+SEO_MIN_ARCHIVE_POSTS = int(os.getenv('SEO_MIN_ARCHIVE_POSTS', '3'))
 
 # ---------------------------------------------------------------------------
 # Comments

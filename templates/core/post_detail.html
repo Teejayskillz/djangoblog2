@@ -1,8 +1,9 @@
 {% extends 'core/base.html' %}
 {% load static %}
 {% load subscription_tags %}
+{% load sanitize_tags %}
 
-{% block title %}{{ post.get_page_title }}{% endblock %}
+{% block title %}{{ seo_page_title }}{% endblock %}
 
 {% block extra_head %}
 {% if post_json_ld %}
@@ -56,7 +57,7 @@
 
     {% if post.thumbnail %}
     <figure class="featured-image">
-        <img src="{{ post.thumbnail.url }}" alt="{{ post.title }} featured image" class="img-fluid w-100 rounded"
+        <img src="{{ post.thumbnail.url }}" alt="{{ post.featured_image_alt|default:post.title }}" class="img-fluid w-100 rounded"
             style="max-height: 500px; object-fit: cover;" loading="eager" fetchpriority="high" decoding="async">
     </figure>
     {% endif %}
@@ -69,7 +70,7 @@
     </div>
 
     <div class="post-content mb-5">
-        {% if user_has_subscription %}{{ post.content|tokenize_cdn_links:vip_token|safe }}{% else %}{{ post.content|safe }}{% endif %}
+        {% if user_has_subscription %}{{ post.content|tokenize_cdn_links:vip_token|lazy_load_images|safe }}{% else %}{{ post.content|lazy_load_images|safe }}{% endif %}
     </div>
 
 <!--

@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 import core.testing  # noqa: F401  (applies the Python 3.14 test-client patch)
-from core.models import Comment
+from core.models import Comment, Page, PageSlugRedirect
 from core.testing import make_comment, make_post, make_user
 
 SITE = 'https://nzdworld.com'
@@ -34,7 +34,7 @@ def image_upload(name='poster.jpg'):
     return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/jpeg')
 
 
-@override_settings(SITE_URL=SITE)
+@override_settings(SITE_URL=SITE, SEO_NOINDEX=False)
 class PostDetailSeoTests(TestCase):
     def setUp(self):
         self.author = make_user('writer')
@@ -55,7 +55,7 @@ class PostDetailSeoTests(TestCase):
         return [json.loads(match) for match in JSON_LD_RE.findall(html)]
 
     def test_title_is_unique_and_descriptive(self):
-        self.assertEqual(page_title(self.response_html()), 'Henry Danger S1 EP20 - Nzdworld')
+        self.assertEqual(page_title(self.response_html()), 'Henry Danger S1 EP20 | NZDWorld')
 
     def test_seo_title_overrides_the_displayed_title(self):
         self.post.seo_title = 'Henry Danger S1 EP20 Download HD'
@@ -63,7 +63,7 @@ class PostDetailSeoTests(TestCase):
 
         self.assertEqual(
             page_title(self.response_html()),
-            'Henry Danger S1 EP20 Download HD - Nzdworld',
+            'Henry Danger S1 EP20 Download HD | NZDWorld',
         )
 
     def test_meta_description_is_content_specific_and_not_empty(self):
@@ -137,7 +137,7 @@ class PostDetailSeoTests(TestCase):
         # Nothing invented.
         self.assertNotIn('aggregateRating', article)
         self.assertNotIn('review', article)
-        self.assertNotIn('dateModified', article)
+        self.assertTrue(article['dateModified'].startswith(str(self.post.updated_at.year)))
 
     def test_breadcrumb_json_ld_describes_home_category_post(self):
         blocks = self.json_ld_blocks(self.response_html())
@@ -198,7 +198,7 @@ class PostDetailSeoTests(TestCase):
         self.assertContains(response, 'loading="lazy"')
 
 
-@override_settings(SITE_URL=SITE)
+@override_settings(SITE_URL=SITE, SEO_NOINDEX=False)
 class PostStatusAndRobotsTests(TestCase):
     def setUp(self):
         self.post = make_post(title='Status Post', slug='status-post')
@@ -206,6 +206,16 @@ class PostStatusAndRobotsTests(TestCase):
 
     def test_missing_post_returns_404(self):
         self.assertEqual(self.client.get('/movies/does-not-exist/').status_code, 404)
+
+    def test_changed_page_slug_redirects_permanently(self):
+        page = Page.objects.create(title='About', slug='about', content='<p>About.</p>')
+        page.slug = 'about-the-site'
+        page.save(update_fields=['slug'])
+
+        self.assertTrue(PageSlugRedirect.objects.filter(old_slug='about', page=page).exists())
+        response = self.client.get('/about/')
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response['Location'], page.get_absolute_url())
 
     def test_unpublished_post_returns_404(self):
         self.post.is_published = False
@@ -222,6 +232,43 @@ class PostStatusAndRobotsTests(TestCase):
     def test_valid_post_returns_200(self):
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
+    def test_staff_duplicate_check_finds_titles_and_descriptions(self):
+        make_post(
+            title='A competing title',
+            slug='competing-title',
+            seo_title='Search title duplicate',
+            seo_description='Description duplicate for editor analysis.',
+        )
+        self.client.force_login(make_user('seo-editor', is_staff=True))
+
+        response = self.client.get(reverse('seo_duplicate_check'), {
+            'seo_title': 'Search title duplicate',
+            'seo_description': 'Description duplicate for editor analysis.',
+            'post_id': self.post.pk,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            'duplicate_title': True,
+            'duplicate_description': True,
+        })
+
+    def test_post_admin_loads_the_seo_editor(self):
+        admin_user = make_user('seo-admin', is_staff=True, is_superuser=True)
+        self.client.force_login(admin_user)
+
+        with override_settings(STORAGES={
+            'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+            'staticfiles': {
+                'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+            },
+        }):
+            response = self.client.get(reverse('admin:core_post_add'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id_seo_focus_keyphrase')
+        self.assertContains(response, 'core/js/seo-editor.js')
+
     def test_search_results_are_noindex(self):
         for url in ('/search/?q=movie', '/?q=movie'):
             with self.subTest(url=url):
@@ -231,6 +278,18 @@ class PostStatusAndRobotsTests(TestCase):
     def test_post_pages_are_indexable(self):
         html = self.client.get(self.url).content.decode()
         self.assertNotIn('noindex', html)
+
+    def test_noindex_post_is_crawlable_but_excluded_from_sitemap(self):
+        self.post.noindex = True
+        self.post.save(update_fields=['noindex'])
+
+        html = self.client.get(self.url).content.decode()
+        sitemap = self.client.get('/sitemap.xml').content.decode()
+        robots = self.client.get('/robots.txt').content.decode()
+
+        self.assertIn('<meta name="robots" content="noindex, follow">', html)
+        self.assertNotIn(self.url, sitemap)
+        self.assertNotIn('Disallow: /movies/', robots)
 
     def test_login_and_register_pages_are_noindex(self):
         for url in (reverse('login'), reverse('register')):
@@ -245,11 +304,19 @@ class PostStatusAndRobotsTests(TestCase):
         body = response.content.decode()
 
         self.assertIn(f'Sitemap: {SITE}/sitemap.xml', body)
-        self.assertIn('Disallow: /accounts/', body)
         self.assertIn('Disallow: /control-center/', body)
-        self.assertIn('Disallow: /search', body)
+        self.assertNotIn('Disallow: /search', body)
         self.assertNotIn('hypeblog9jatv.com.ng', body)
         self.assertNotIn('Disallow: /\n', body)
+
+    @override_settings(SEO_NOINDEX=True)
+    def test_sitewide_noindex_stays_crawlable_for_robots_discovery(self):
+        response = self.client.get('/')
+        robots = self.client.get('/robots.txt').content.decode()
+
+        self.assertContains(response, '<meta name="robots" content="noindex, nofollow">')
+        self.assertNotIn('Disallow: /\n', robots)
+        self.assertNotIn('Sitemap:', robots)
 
     def test_sitemap_lists_published_posts_on_the_canonical_host(self):
         response = self.client.get('/sitemap.xml')
@@ -270,7 +337,7 @@ class PostStatusAndRobotsTests(TestCase):
         self.assertNotIn(self.url, body)
 
 
-@override_settings(SITE_URL=SITE)
+@override_settings(SITE_URL=SITE, SEO_NOINDEX=False)
 class SiteWideSeoTests(TestCase):
     def test_homepage_has_exactly_one_h1(self):
         html = self.client.get('/').content.decode()
@@ -300,7 +367,7 @@ class SiteWideSeoTests(TestCase):
         html = self.client.get(reverse('category', args=['movies'])).content.decode()
 
         self.assertEqual(len(re.findall(r'<h1[^>]*>', html)), 1)
-        self.assertEqual(page_title(html), 'Movies - Watch & Download - Nzdworld')
+        self.assertEqual(page_title(html), 'Movies - Watch &amp; Download | NZDWorld')
 
     def test_list_pagination_keeps_a_self_referencing_canonical(self):
         for index in range(13):

@@ -3,13 +3,14 @@ from django.views.generic.base import RedirectView
 from .views import (
     home, CategoryView, PostDetailView, search, download_quality, 
     download_subtitle, TagDetailView, PageView, MediaListView, 
-    MediaDetailView, register, activate  # Add 'activate' here
+    MediaDetailView, register, activate, seo_duplicate_check
 )
 from . import views
 
 urlpatterns = [
     path('', home, name='home'),
     path('search/', search, name='search'),
+    path('seo/duplicates/', seo_duplicate_check, name='seo_duplicate_check'),
     path('register/', register, name='register'),
     path('activate/<uidb64>/<token>/', activate, name='activate'),  # ADD THIS LINE
     

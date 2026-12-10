@@ -131,6 +131,7 @@ def site_meta(request):
         absolute_url,
         build_site_json_ld,
         default_social_image,
+        format_title,
         json_ld_text,
         site_root,
     )
@@ -146,16 +147,42 @@ def site_meta(request):
     is_search = url_name == 'search' or bool((request.GET.get('q') or '').strip())
 
     site_setting = SiteSetting.get_settings()
-    site_name = site_setting.site_name
+    site_name = getattr(settings, 'SEO_SITE_NAME', site_setting.site_name)
     tagline = site_setting.tagline
+    default_title = format_title(site_name)
+    default_description = getattr(settings, 'SEO_DEFAULT_DESCRIPTION', DEFAULT_DESCRIPTION)
+    social_image = default_social_image()
+    sitewide_noindex = bool(getattr(settings, 'SEO_NOINDEX', False))
+    noindex = sitewide_noindex or is_search or url_name in {
+        'media_list', 'media_detail', 'download_quality', 'download_subtitle',
+        'login', 'register', 'activate', 'password_reset', 'password_reset_done',
+        'password_reset_confirm', 'password_reset_complete',
+    }
 
     return {
+        'post': None,
+        'page': None,
         'site_url': site_root(),
         'site_name': site_name,
         'site_tagline': tagline,
         'canonical_url': canonical_url,
-        'default_meta_description': DEFAULT_DESCRIPTION,
-        'default_social_image': default_social_image(),
+        'meta_description': default_description,
+        'default_meta_description': default_description,
+        'default_social_image': social_image,
+        'thumbnail_absolute_url': social_image,
         'site_json_ld': json_ld_text(build_site_json_ld()),
         'is_search_page': is_search,
+        'seo_page_title': default_title,
+        'seo_meta_description': default_description,
+        'seo_social_title': default_title,
+        'seo_social_description': default_description,
+        'seo_social_image': social_image,
+        'seo_robots': (
+            'noindex, nofollow' if sitewide_noindex
+            else 'noindex, follow' if noindex
+            else 'index, follow'
+        ),
+        'seo_nofollow': sitewide_noindex,
+        'seo_noindex_all': sitewide_noindex,
+        'seo_twitter_handle': getattr(settings, 'SEO_TWITTER_HANDLE', ''),
     }

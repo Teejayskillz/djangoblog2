@@ -2,10 +2,14 @@
 {% load static %} {# If you need to use static files like CSS/JS/images specific to this page #}
 
 {% block title %}
-    {{ page.title|default:"Page Title" }} - Nzdworld
+    {{ seo_page_title }}
 {% endblock title %}
 
 {% block content %}
+{% block extra_head %}
+{% if page_json_ld %}<script type="application/ld+json">{{ page_json_ld|safe }}</script>{% endif %}
+{% if breadcrumb_json_ld %}<script type="application/ld+json">{{ breadcrumb_json_ld|safe }}</script>{% endif %}
+{% endblock %}
 <div class="container my-5"> {# Using Bootstrap container for responsiveness and spacing #}
     <div class="row justify-content-center">
         <div class="col-lg-8 col-md-10">

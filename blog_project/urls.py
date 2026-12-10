@@ -19,7 +19,7 @@ from django.urls import path, re_path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.views.static import serve
-from core.sitemaps import PostSitemap, CategorySitemap, TagSitemap, StaticViewSitemap
+from core.sitemaps import PostSitemap, CategorySitemap, TagSitemap, PageSitemap, StaticViewSitemap
 from django.contrib.sitemaps.views import sitemap
 from core.views import robots_txt ,  import_subscribers_view
 from subscriptions.views import plan_list as pricing_view
@@ -31,6 +31,7 @@ sitemaps = {
     'blog': PostSitemap, 
     'categories': CategorySitemap,
     'tags': TagSitemap,
+    'pages': PageSitemap,
     'static': StaticViewSitemap,
 }
 

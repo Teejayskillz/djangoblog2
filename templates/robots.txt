@@ -3,13 +3,15 @@
 # account, admin and internal-search URLs out of the index.
 
 User-agent: *
+{% if seo_noindex_all %}
+Allow: /
+{% else %}
 Allow: /
 Disallow: /admin
 Disallow: /control-center/
 Disallow: /django-admin-backend-internal/
-Disallow: /accounts/
 Disallow: /import-sub/
-Disallow: /search
 Disallow: /subscriptions/checkout/
 
 Sitemap: {{ site_url }}/sitemap.xml
+{% endif %}

@@ -6,13 +6,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>{% block title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:"Media Guide for Movies, Series and Entertainment" }}{% endif %}{% endblock %} - {{ site_name|default:"Nzdworld" }}</title>
+    <title>{% block title %}{{ seo_page_title }}{% endblock %}</title>
 
     <meta name="description"
-        content="{% block meta_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
+        content="{% block meta_description %}{{ meta_description|default:seo_meta_description|default:default_meta_description }}{% endblock %}">
 
     {# Search result pages are not content: keep them out of the index. #}
-    {% block robots %}{% if is_search_page %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+    {% block robots %}{% if seo_robots != "index, follow" %}<meta name="robots" content="{{ seo_robots }}">{% endif %}{% endblock %}
 
     <!-- Open Graph Tags (Facebook, WhatsApp, LinkedIn) -->
     <meta property="og:locale" content="en_US">
@@ -21,13 +21,13 @@
     <meta property="og:url" content="{{ canonical_url }}">
 
     <meta property="og:title"
-        content="{% block og_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - {{ site_name|default:'Nzdworld' }}">
+        content="{% block og_title %}{% if post %}{{ post.social_title|default:post.seo_title|default:post.title }}{% elif page %}{{ page.seo_title|default:page.title }}{% else %}{{ page_title|default:seo_social_title }}{% endif %}{% endblock %}">
 
     <meta property="og:description"
-        content="{% block og_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
+        content="{% block og_description %}{% if post %}{{ post.social_description|default:meta_description|default:seo_social_description|default:default_meta_description }}{% else %}{{ meta_description|default:seo_social_description|default:default_meta_description }}{% endif %}{% endblock %}">
 
-    <meta property="og:image" content="{% block og_image %}{{ thumbnail_absolute_url|default:default_social_image }}{% endblock %}">
-    <meta property="og:image:alt" content="{{ post.title|default:site_name|default:'Nzdworld' }}">
+    <meta property="og:image" content="{% block og_image %}{% if post and post.social_image %}{{ post.social_image }}{% else %}{{ thumbnail_absolute_url|default:seo_social_image|default:default_social_image }}{% endif %}{% endblock %}">
+    <meta property="og:image:alt" content="{% if post %}{{ post.featured_image_alt|default:post.title }}{% else %}{{ site_name|default:'NZDWorld' }}{% endif %}">
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8W2ZWQYVMQ"></script>
@@ -39,20 +39,20 @@
         gtag('config', 'G-8W2ZWQYVMQ');
     </script>
 
-    {% if post.published_date %}
+    {% if post and post.published_date %}
     <meta property="article:published_time" content="{{ post.published_date|date:'c' }}" />{% endif %}
-    {% if post.category %}
+    {% if post and post.category %}
     <meta property="article:section" content="{{ post.category.name }}" />{% endif %}
 
     {# Twitter Card Tags #}
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title"
-        content="{% block twitter_title %}{% if post %}{{ post.get_page_title }}{% else %}{{ page_title|default:'Media Guide for Movies, Series and Entertainment' }}{% endif %}{% endblock %} - {{ site_name|default:'Nzdworld' }}">
+        content="{% block twitter_title %}{% if post %}{{ post.social_title|default:post.seo_title|default:post.title }}{% elif page %}{{ page.seo_title|default:page.title }}{% else %}{{ page_title|default:seo_social_title }}{% endif %}{% endblock %}">
     <meta name="twitter:url" content="{{ canonical_url }}">
     <meta name="twitter:description"
-        content="{% block twitter_description %}{{ meta_description|default:default_meta_description }}{% endblock %}">
-    <meta name="twitter:image" content="{{ thumbnail_absolute_url|default:default_social_image }}">
-    <meta name="twitter:site" content="@nzdworld">
+        content="{% block twitter_description %}{% if post %}{{ post.social_description|default:meta_description|default:seo_social_description|default:default_meta_description }}{% else %}{{ meta_description|default:seo_social_description|default:default_meta_description }}{% endif %}{% endblock %}">
+    <meta name="twitter:image" content="{% if post and post.social_image %}{{ post.social_image }}{% else %}{{ thumbnail_absolute_url|default:seo_social_image|default:default_social_image }}{% endif %}">
+    {% if seo_twitter_handle %}<meta name="twitter:site" content="{{ seo_twitter_handle }}">{% endif %}
 
     <link rel="canonical" href="{{ canonical_url }}" />
 
