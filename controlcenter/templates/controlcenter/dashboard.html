@@ -95,7 +95,9 @@
         <li style="padding: 8px 0; border-bottom: 1px solid #f0f0f1; display: flex; justify-content: space-between; align-items: center;">
           <div>
             <a href="{% url 'controlcenter:model_change' app_label='core' model_name='post' pk=p.id %}" style="font-weight: 600;">{{ p.title }}</a>
-            <div class="text-muted" style="font-size: 11px;">Published: {{ p.published_date|date:'M d, Y' }}</div>
+            <div class="text-muted" style="font-size: 11px;">
+              Published: {{ p.published_date|date:'M d, Y g:i A T' }} &bull; Views: {{ p.views }}
+            </div>
           </div>
           <div>
             <a href="{% url 'controlcenter:model_change' app_label='core' model_name='post' pk=p.id %}" class="button button-secondary" style="font-size: 11px; min-height: 24px; line-height: 2;">Edit</a>

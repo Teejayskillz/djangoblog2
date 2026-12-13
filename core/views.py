@@ -1,7 +1,11 @@
+import hashlib
+import logging
+import secrets
+
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView
 from .models import (
-    Post, PostSlugRedirect, PageSlugRedirect, Category, Comment,
+    Post, PostRating, PostSlugRedirect, PageSlugRedirect, Category, Comment,
     HomepageSection, DownloadQuality, Subtitle, Media, Page,
 )
 from .forms import CommentForm, PasswordForm
@@ -21,10 +25,13 @@ from django.http import Http404, HttpResponseBase, HttpResponseRedirect, JsonRes
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import redirect_to_login
 from django.views.decorators.cache import never_cache
-from django.db.models import F
+from django.core.cache import cache
+from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count, F
+from django.views.decorators.http import require_POST
 
 from controlcenter.throttle import check_rate_limit
-from controlcenter.traffic import get_client_ip
+from controlcenter.traffic import accepts_html, bot_claim, get_client_ip, visitor_hash
 from controlcenter.middleware import record_issue
 from core.antispam import (
     looks_like_link_spam,
@@ -34,6 +41,9 @@ from core.antispam import (
 )
 from core.auth_views import rate_limited_response
 
+logger = logging.getLogger(__name__)
+POST_RATING_COOKIE_NAME = 'post_rating_voter'
+
 
 def _client_key(request):
     """Rate-limit key: prefer the account, fall back to the client IP."""
@@ -41,6 +51,40 @@ def _client_key(request):
     if user is not None and user.is_authenticated:
         return f'u{user.pk}'
     return get_client_ip(request)
+
+
+def _track_post_view(request, post):
+    user = getattr(request, 'user', None)
+    if user and user.is_staff:
+        return
+
+    user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:300]
+    if not user_agent or bot_claim(user_agent) or not accepts_html(request):
+        return
+
+    window = int(getattr(settings, 'POST_VIEW_DEDUPE_SECONDS', 1800))
+    cache_key = None
+    try:
+        if window > 0:
+            visitor_id = visitor_hash(get_client_ip(request), user_agent)
+            cache_key = f'post-view:{post.pk}:{visitor_id}'
+            if not cache.add(cache_key, True, timeout=window):
+                return
+
+        updated = Post.objects.filter(pk=post.pk).update(views=F('views') + 1)
+        if not updated:
+            return
+    except Exception:
+        logger.exception('Post view tracking failed for post %s', post.pk)
+        record_issue('post_view_tracking_error', str(post.pk))
+
+
+def _rating_cookie_token(request):
+    token = request.COOKIES.get(POST_RATING_COOKIE_NAME, '')
+    if 40 <= len(token) <= 100 and token.isascii():
+        return token
+    return ''
+
 
 from taggit.models import Tag 
 from django.utils.http import urlsafe_base64_decode
@@ -343,7 +387,10 @@ class PostDetailView(DetailView):
                     'post': self.object
                 })
 
-        return super().dispatch(request, *args, **kwargs)
+        response = super().dispatch(request, *args, **kwargs)
+        if request.method == 'GET' and response.status_code == 200:
+            _track_post_view(request, self.object)
+        return response
 
     def get_object(self, queryset=None):
         # Unpublished posts must not be reachable (404, not indexable content).
@@ -420,6 +467,24 @@ class PostDetailView(DetailView):
         comments_queryset = visible_comments(post)
         paginator = Paginator(comments_queryset, comments_per_page())
         comments_page = paginator.get_page(self.request.GET.get('comments_page') or 1)
+        rating_summary = post.ratings.aggregate(
+            average=Avg('score'),
+            count=Count('pk'),
+        )
+        if self.request.user.is_authenticated:
+            user_rating = post.ratings.filter(user=self.request.user).values_list(
+                'score', flat=True
+            ).first()
+        else:
+            token = _rating_cookie_token(self.request)
+            voter_key = (
+                f'anonymous:{hashlib.sha256(token.encode("ascii")).hexdigest()}'
+                if token else ''
+            )
+            user_rating = (
+                post.ratings.filter(voter_key=voter_key).values_list('score', flat=True).first()
+                if voter_key else None
+            )
 
         context.update({
             'related_posts': related_posts,
@@ -432,6 +497,9 @@ class PostDetailView(DetailView):
             'comments': comments_page.object_list,
             'comments_page_obj': comments_page,
             'comments_count': paginator.count,
+            'average_rating': rating_summary['average'],
+            'rating_count': rating_summary['count'],
+            'user_rating': user_rating,
             'comment_form': self._comment_form(),
             'turnstile': turnstile_widget(),
             'can_moderate_comments': self.request.user.has_perm('core.change_comment'),
@@ -498,6 +566,65 @@ class PostDetailView(DetailView):
 
         self.comment_form = form
         return self.render_to_response(self.get_context_data())
+
+
+@require_POST
+def rate_post(request, category, slug):
+    post = get_object_or_404(
+        Post.objects.select_related('category'),
+        slug=slug,
+        category__slug=category,
+        is_published=True,
+    )
+    if (
+        post.is_password_protected
+        and not request.session.get(f'post_{post.pk}_access')
+    ):
+        return redirect(post.get_absolute_url())
+
+    raw_score = request.POST.get('rating', '')
+    if not raw_score.isascii() or not raw_score.isdigit():
+        messages.error(request, 'Choose a rating from 1 to 5 stars.')
+        return redirect(f'{post.get_absolute_url()}#post-rating')
+    score = int(raw_score)
+    if not 1 <= score <= 5:
+        messages.error(request, 'Choose a rating from 1 to 5 stars.')
+        return redirect(f'{post.get_absolute_url()}#post-rating')
+
+    user = request.user if request.user.is_authenticated else None
+    token = ''
+    if user:
+        voter_key = f'user:{user.pk}'
+    else:
+        token = _rating_cookie_token(request)
+        set_rating_cookie = not token
+        token = token or secrets.token_urlsafe(32)
+        voter_key = f'anonymous:{hashlib.sha256(token.encode("ascii")).hexdigest()}'
+
+    try:
+        with transaction.atomic():
+            PostRating.objects.create(
+                post=post,
+                user=user,
+                score=score,
+                voter_key=voter_key,
+            )
+    except IntegrityError:
+        messages.info(request, 'You have already rated this post. Your original rating is unchanged.')
+    else:
+        messages.success(request, 'Thanks for rating this post!')
+
+    response = redirect(f'{post.get_absolute_url()}#post-rating')
+    if token and not user and set_rating_cookie:
+        response.set_cookie(
+            POST_RATING_COOKIE_NAME,
+            token,
+            max_age=getattr(settings, 'POST_RATING_COOKIE_AGE', 60 * 60 * 24 * 365),
+            httponly=True,
+            secure=request.is_secure(),
+            samesite='Lax',
+        )
+    return response
 
 
 

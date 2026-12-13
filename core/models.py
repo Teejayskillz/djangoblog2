@@ -7,6 +7,7 @@ from taggit.models import Tag as TaggitTag
 from django_resized import ResizedImageField
 from django_ckeditor_5.fields import CKEditor5Field
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 import os 
 from django.conf import settings
@@ -79,7 +80,7 @@ class Post(models.Model):
         help_text="Optional password for protected posts"
     )
 
-    views = models.IntegerField(default=0)
+    views = models.IntegerField(default=0, editable=False)
 
     enable_downloads = models.BooleanField(
         default=True,
@@ -106,7 +107,10 @@ class Post(models.Model):
     author = models.ForeignKey(User, on_delete=models.CASCADE, default=2)
     category = models.ForeignKey("Category", on_delete=models.SET_NULL, null=True)
     tags = TaggableManager()
-    published_date = models.DateTimeField(auto_now_add=True)
+    published_date = models.DateTimeField(
+        default=timezone.now,
+        help_text="Publication date and time (UTC). Future dates do not publish posts automatically.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
     is_published = models.BooleanField(default=True)
 
@@ -170,6 +174,18 @@ class Post(models.Model):
             self.subtitle_url = shorten_url(self.subtitle_url, f"{self.title} Subtitle")
 
         update_fields = kwargs.get('update_fields')
+        if self.pk and not self._state.adding and update_fields is None:
+            deferred_fields = self.get_deferred_fields()
+            kwargs['update_fields'] = {
+                field.name
+                for field in self._meta.concrete_fields
+                if (
+                    not field.primary_key
+                    and field.name != 'views'
+                    and field.attname not in deferred_fields
+                )
+            }
+            update_fields = kwargs['update_fields']
         previous_slug = None
         if self.pk and (update_fields is None or 'slug' in update_fields):
             previous_slug = Post.objects.filter(pk=self.pk).values_list('slug', flat=True).first()
@@ -189,6 +205,36 @@ class Post(models.Model):
     @property
     def get_page_title(self):
         return self.seo_title if self.seo_title else self.title
+
+
+class PostRating(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='ratings')
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='post_ratings',
+    )
+    score = models.PositiveSmallIntegerField()
+    voter_key = models.CharField(max_length=80, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['post', 'voter_key'],
+                name='core_rating_post_voter_uniq',
+            ),
+            models.CheckConstraint(
+                check=models.Q(score__gte=1, score__lte=5),
+                name='core_rating_score_1_5',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.score}/5 for {self.post.title}'
 
 
 class PostSlugRedirect(models.Model):

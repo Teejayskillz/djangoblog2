@@ -6,10 +6,14 @@ from django import forms
 from django.urls import path
 from django.shortcuts import render, redirect
 from django.contrib import messages, admin
+from django.utils import timezone
 import os
 import csv
 from django_ckeditor_5.widgets import CKEditor5Widget
-from .models import Post, Subscriber,Category, Comment, HomepageSection, DownloadQuality, Subtitle, Page, Media, SiteSetting 
+from .models import (
+    Post, PostRating, Subscriber, Category, Comment, HomepageSection,
+    DownloadQuality, Subtitle, Page, Media, SiteSetting,
+)
 
 # WordPress Import Form and Functionality
 class ImportForm(forms.Form):
@@ -55,6 +59,20 @@ class PostAdminForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        published_date = cleaned.get("published_date")
+        is_being_published = (
+            cleaned.get("is_published")
+            or self.data.get("_nzd_publish") == "1"
+        )
+        if (
+            is_being_published
+            and published_date
+            and published_date > timezone.now()
+        ):
+            self.add_error(
+                "published_date",
+                "Scheduled publication is not configured. Save this post as a draft until it is ready.",
+            )
         raw = self.data.get("tags")
         if isinstance(raw, str) and raw.strip():
             too_long = [
@@ -129,6 +147,8 @@ class PostAdmin(admin.ModelAdmin):
         'author',
         'category',
         'is_published',
+        'published_date',
+        'views',
         'enable_downloads',
         'get_has_downloads',
         'upload_status',
@@ -150,6 +170,7 @@ class PostAdmin(admin.ModelAdmin):
     search_fields = ('title', 'content', 'excerpt', 'seo_title') 
     
     readonly_fields = (
+        'views',
         'get_thumbnail_preview',
         'get_total_downloads',
         'get_downloads_preview'
@@ -169,6 +190,7 @@ class PostAdmin(admin.ModelAdmin):
                 'author',
                 'category',
                 'tags',
+                'published_date',
                 'is_published',
                 'shared_via_email',
                 'is_password_protected',
@@ -197,7 +219,7 @@ class PostAdmin(admin.ModelAdmin):
             'classes': ('collapse',)
         }),
         ('Statistics', {
-            'fields': ('get_total_downloads',),
+            'fields': ('views', 'get_total_downloads',),
             'classes': ('collapse',)
         }),
     )
@@ -364,6 +386,20 @@ class PostAdmin(admin.ModelAdmin):
 
             except Exception as e:
                 messages.error(request, f"❌ Failed to send '{obj.title}': {e}")
+
+
+@admin.register(PostRating)
+class PostRatingAdmin(admin.ModelAdmin):
+    list_display = ('post', 'score', 'user', 'created_at')
+    list_filter = ('score', 'created_at')
+    search_fields = ('post__title', 'user__username')
+    readonly_fields = ('post', 'score', 'user', 'voter_key', 'created_at')
+    fields = ('post', 'score', 'user', 'created_at')
+    raw_id_fields = ('post', 'user')
+
+    def has_add_permission(self, request):
+        return False
+
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):

@@ -12,6 +12,7 @@ from __future__ import annotations
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils import timezone
 
 from core.admin import PostAdmin, PostAdminForm
 from core.models import Category, DownloadQuality, Post
@@ -34,6 +35,7 @@ class TagLengthValidationTests(TestCase):
                 "excerpt": "",
                 "author": self.user.pk,
                 "category": self.category.pk,
+                "published_date": timezone.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "is_published": "",
                 "views": "0",
                 "enable_downloads": "on",

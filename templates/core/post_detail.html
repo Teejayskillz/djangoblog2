@@ -38,10 +38,13 @@
                 <i class="bi bi-person-circle me-1"></i>By {{ post.author.get_full_name|default:post.author.username }}
             </span>
             <span class="post-meta-sep" aria-hidden="true">•</span>
-            <time datetime="{{ post.published_date|date:'c' }}">Published {{ post.published_date|date:"F j, Y" }}</time>
+            <time datetime="{{ post.published_date|date:'c' }}">Published {{ post.published_date|date:"F j, Y, g:i A T" }}</time>
             <span class="post-meta-sep" aria-hidden="true">•</span>
             <a href="#comments" class="post-meta-comments">
                 <i class="bi bi-chat-dots me-1"></i>{{ comments_count }} comment{{ comments_count|pluralize }}
+            </a>
+            <a href="#comments" class="post-comment-button">
+                <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Leave a Comment
             </a>
         </div>
         {% if post.category %}
@@ -50,6 +53,40 @@
         </a>
         {% endif %}
     </header>
+
+    <section class="post-rating" id="post-rating" aria-labelledby="post-rating-heading">
+        <div class="post-rating-summary">
+            <h2 id="post-rating-heading">Rate this post</h2>
+            {% if rating_count %}
+            <p><strong>{{ average_rating|floatformat:1 }}</strong> out of 5
+                <span aria-label="{{ rating_count }} ratings">({{ rating_count }} rating{{ rating_count|pluralize }})</span>
+            </p>
+            {% else %}
+            <p>No ratings yet. Be the first to rate this post.</p>
+            {% endif %}
+        </div>
+        <div class="post-rating-action">
+            {% if user_rating %}
+            <p class="post-rating-submitted" role="status">
+                You rated this post {{ user_rating }} out of 5 stars.
+            </p>
+            {% else %}
+            <form method="post" action="{% url 'rate_post' category=post.category.slug slug=post.slug %}" class="post-rating-form">
+                {% csrf_token %}
+                <fieldset>
+                    <legend class="visually-hidden">Choose a rating from 1 to 5 stars</legend>
+                    <div class="rating-stars" role="radiogroup" aria-label="Rate this post">
+                        {% for value in "54321" %}
+                        <input type="radio" name="rating" id="rating-{{ value }}" value="{{ value }}" required>
+                        <label for="rating-{{ value }}" aria-label="{{ value }} out of 5 stars" title="{{ value }} out of 5 stars">★</label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <button type="submit" class="post-rating-submit">Submit rating</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
 
     <div class="ad-slot-container header-ad-container">
         {{ ads_by_slug.thumbnail1|safe }}
@@ -321,6 +358,17 @@
 
         if (window.location.hash === '#comments') {
             document.querySelector('.comments-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        const ratingForm = document.querySelector('.post-rating-form');
+        if (ratingForm) {
+            ratingForm.addEventListener('submit', function () {
+                const button = ratingForm.querySelector('.post-rating-submit');
+                if (button) {
+                    button.disabled = true;
+                    button.textContent = 'Submitting...';
+                }
+            });
         }
 
         const textarea = document.querySelector('textarea[name="comment"]');
@@ -1055,6 +1103,140 @@
         background-color: var(--danger-bg);
         border-color: var(--danger-border);
         color: var(--danger-text);
+    }
+
+    .post-comment-button {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.4rem 0.85rem;
+        border: 1px solid var(--primary);
+        border-radius: 999px;
+        color: var(--primary);
+        font-size: 0.9rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .post-comment-button:hover,
+    .post-comment-button:focus-visible {
+        color: #fff;
+        background: var(--primary);
+    }
+
+    .post-rating {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin: 0 0 1.5rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid var(--border-color);
+        border-radius: 14px;
+        background: rgba(39, 52, 77, 0.55);
+    }
+
+    .post-rating h2 {
+        margin: 0;
+        color: var(--text);
+        font-size: 1.1rem;
+        font-weight: 700;
+    }
+
+    .post-rating-summary p,
+    .post-rating-submitted {
+        margin: 0.25rem 0 0;
+        color: var(--text-dim);
+    }
+
+    .post-rating-summary strong,
+    .post-rating-submitted {
+        color: var(--primary);
+        font-weight: 700;
+    }
+
+    .post-rating-form {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        flex-wrap: wrap;
+    }
+
+    .post-rating-form fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .rating-stars {
+        display: flex;
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+        gap: 0.1rem;
+    }
+
+    .rating-stars input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+    }
+
+    .rating-stars label {
+        color: #778092;
+        cursor: pointer;
+        font-size: 1.8rem;
+        line-height: 1;
+        transition: color 0.15s ease, transform 0.15s ease;
+    }
+
+    .rating-stars label:hover,
+    .rating-stars label:hover ~ label,
+    .rating-stars input:checked ~ label {
+        color: #ffc857;
+    }
+
+    .rating-stars label:hover {
+        transform: scale(1.12);
+    }
+
+    .rating-stars input:focus-visible + label {
+        outline: 2px solid var(--primary);
+        outline-offset: 3px;
+        border-radius: 3px;
+    }
+
+    .post-rating-submit {
+        padding: 0.45rem 0.9rem;
+        border: 1px solid var(--primary);
+        border-radius: 8px;
+        color: #fff;
+        background: var(--primary);
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .post-rating-submit:hover {
+        background: var(--primary-hover);
+    }
+
+    .post-rating-submit:disabled {
+        cursor: wait;
+        opacity: 0.7;
+    }
+
+    @media (max-width: 480px) {
+        .post-rating {
+            align-items: flex-start;
+        }
+
+        .post-rating-form {
+            width: 100%;
+        }
     }
 </style>
 {% endblock content %}
