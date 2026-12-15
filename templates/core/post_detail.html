@@ -224,25 +224,7 @@
 
         <div class="comment-list">
             {% for comment in comments %}
-            <article class="comment" id="comment-{{ comment.pk }}">
-                <header class="comment-header">
-                    <span class="comment-avatar" aria-hidden="true">{{ comment.avatar_initial }}</span>
-                    <div class="comment-identity">
-                        <span class="comment-author">
-                            {{ comment.display_name }}
-                            {% if comment.is_premium %}
-                            <span class="premium-badge vip-badge" title="VIP subscriber" aria-label="VIP subscriber">
-                                <i class="bi bi-crown-fill" aria-hidden="true"></i><span class="vip-badge-text">VIP</span>
-                            </span>
-                            {% endif %}
-                        </span>
-                        <time class="comment-date" datetime="{{ comment.created_at|date:'c' }}">
-                            {{ comment.created_at|date:"F j, Y \a\t g:i A" }}
-                        </time>
-                    </div>
-                </header>
-                <div class="comment-text">{{ comment.comment|linebreaks }}</div>
-            </article>
+            {% include "core/_comment.html" with comment=comment %}
             {% empty %}
             <div class="no-comments">
                 <p class="mb-0">💬 No comments yet. Be the first to share your thoughts!</p>
@@ -279,6 +261,34 @@
             {% endif %}
         </nav>
         {% endif %}
+
+        <template id="comment-reply-template">
+            <form class="reply-form" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="form_token" value="{{ reply_form_token }}">
+                <div class="comment-honeypot-wrap" aria-hidden="true">
+                    <label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                </div>
+                {% if not user.is_authenticated %}
+                <label class="reply-name-label">Your name (optional)
+                    <input type="text" name="name" class="form-control" maxlength="100"
+                        placeholder="Your name (optional)" autocomplete="name">
+                </label>
+                {% endif %}
+                <label class="visually-hidden">Your reply
+                    <textarea name="comment" class="form-control" rows="3" maxlength="2000"
+                        placeholder="Write a reply..." required></textarea>
+                </label>
+                {% if turnstile.configured %}
+                <div class="cf-turnstile reply-turnstile" data-sitekey="{{ turnstile.site_key }}"></div>
+                {% endif %}
+                <p class="reply-form-status" role="status" aria-live="polite"></p>
+                <div class="reply-form-actions">
+                    <button type="submit" class="submit-btn reply-submit-btn">Post reply</button>
+                    <button type="button" class="reply-cancel-btn">Cancel</button>
+                </div>
+            </form>
+        </template>
 
         <div class="comment-form" id="comment-form">
             <h2 class="form-title">✨ Leave a Comment</h2>
@@ -358,6 +368,203 @@
 
         if (window.location.hash === '#comments') {
             document.querySelector('.comments-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        const commentList = document.querySelector('.comment-list');
+        const replyTemplate = document.querySelector('#comment-reply-template');
+        if (commentList && replyTemplate) {
+            commentList.addEventListener('click', function (event) {
+                const replyButton = event.target.closest('.comment-reply-button');
+                const cancelButton = event.target.closest('.reply-cancel-btn');
+                if (cancelButton) {
+                    const form = cancelButton.closest('.reply-form');
+                    form.closest('.comment').querySelector('.comment-reply-button')
+                        .setAttribute('aria-expanded', 'false');
+                    form.remove();
+                    return;
+                }
+                if (!replyButton) return;
+
+                const comment = replyButton.closest('.comment');
+                const slot = comment.querySelector('.reply-form-slot');
+                const existing = slot.querySelector('.reply-form');
+                if (existing) {
+                    existing.remove();
+                    replyButton.setAttribute('aria-expanded', 'false');
+                    return;
+                }
+
+                const form = replyTemplate.content.firstElementChild.cloneNode(true);
+                form.action = replyButton.dataset.replyUrl;
+                slot.appendChild(form);
+                replyButton.setAttribute('aria-expanded', 'true');
+                form.querySelector('textarea[name="comment"]').focus();
+
+                const turnstileElement = form.querySelector('.reply-turnstile');
+                if (turnstileElement) {
+                    let attempts = 0;
+                    const renderWidget = window.setInterval(function () {
+                        attempts += 1;
+                        if (window.turnstile) {
+                            window.clearInterval(renderWidget);
+                            window.turnstile.render(turnstileElement, {
+                                sitekey: turnstileElement.dataset.sitekey
+                            });
+                        } else if (attempts >= 40) {
+                            window.clearInterval(renderWidget);
+                            form.querySelector('.reply-form-status').textContent =
+                                'Human verification is still loading. Please try again.';
+                        }
+                    }, 250);
+                }
+            });
+
+            commentList.addEventListener('submit', async function (event) {
+                const form = event.target.closest('.reply-form');
+                if (!form) return;
+                event.preventDefault();
+                if (form.dataset.submitting === 'true') return;
+
+                const textarea = form.querySelector('textarea[name="comment"]');
+                if (!textarea.value.trim()) {
+                    textarea.setCustomValidity('Please write a reply before submitting.');
+                    textarea.reportValidity();
+                    textarea.setCustomValidity('');
+                    return;
+                }
+
+                const button = form.querySelector('.reply-submit-btn');
+                const status = form.querySelector('.reply-form-status');
+                const parentComment = form.closest('.comment');
+                form.dataset.submitting = 'true';
+                button.disabled = true;
+                button.textContent = 'Submitting...';
+                status.className = 'reply-form-status';
+                status.textContent = 'Submitting your reply...';
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new FormData(form),
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || 'Your reply could not be submitted.');
+                    }
+
+                    status.classList.add('is-success');
+                    status.textContent = result.message;
+                    if (result.comment) {
+                        appendReply(parentComment, result.comment);
+                    }
+                    form.reset();
+                } catch (error) {
+                    status.classList.add('is-error');
+                    status.textContent = error.message || 'A network error occurred. Please try again.';
+                } finally {
+                    form.dataset.submitting = 'false';
+                    button.disabled = false;
+                    button.textContent = 'Post reply';
+                }
+            });
+        }
+
+        function appendReply(parent, data) {
+            const article = document.createElement('article');
+            article.className = 'comment';
+            article.id = `comment-${data.id}`;
+            article.dataset.commentId = data.id;
+            article.dataset.depth = Number(parent.dataset.depth || 0) + 1;
+            article.dataset.displayName = data.name;
+            if (Number(article.dataset.depth) <= 4) {
+                article.classList.add('comment-indent');
+            }
+
+            const header = document.createElement('header');
+            header.className = 'comment-header';
+            const avatar = document.createElement('span');
+            avatar.className = 'comment-avatar';
+            avatar.setAttribute('aria-hidden', 'true');
+            avatar.textContent = data.avatar_initial;
+            const identity = document.createElement('div');
+            identity.className = 'comment-identity';
+            const author = document.createElement('span');
+            author.className = 'comment-author';
+            author.append(document.createTextNode(data.name));
+            if (data.is_premium) {
+                const vipBadge = document.createElement('span');
+                vipBadge.className = 'premium-badge vip-badge';
+                vipBadge.setAttribute('aria-label', ['VIP', 'subscriber'].join(' '));
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-crown-fill';
+                icon.setAttribute('aria-hidden', 'true');
+                const label = document.createElement('span');
+                label.className = 'vip-badge-text';
+                label.textContent = 'VIP';
+                vipBadge.append(icon, label);
+                author.appendChild(vipBadge);
+            }
+            if (data.is_admin) {
+                const badge = document.createElement('span');
+                badge.className = 'admin-badge';
+                badge.textContent = 'ADMIN';
+                author.appendChild(badge);
+            }
+            const date = document.createElement('time');
+            date.className = 'comment-date';
+            date.textContent = data.created_at;
+            identity.append(author, date);
+            header.append(avatar, identity);
+            if (!data.approved) {
+                const pending = document.createElement('span');
+                pending.className = 'pending-reply-badge';
+                pending.textContent = 'Pending moderation';
+                header.appendChild(pending);
+            }
+
+            const replyingTo = document.createElement('p');
+            replyingTo.className = 'comment-reply-context';
+            replyingTo.textContent = `Replying to ${parent.dataset.displayName}`;
+            const text = document.createElement('div');
+            text.className = 'comment-text';
+            text.style.whiteSpace = 'pre-wrap';
+            text.textContent = data.text;
+
+            const actions = document.createElement('div');
+            actions.className = 'comment-actions';
+            const replyButton = document.createElement('button');
+            replyButton.type = 'button';
+            replyButton.className = 'comment-reply-button';
+            replyButton.dataset.replyUrl = data.reply_url;
+            replyButton.setAttribute('aria-expanded', 'false');
+            replyButton.textContent = 'Reply';
+            actions.appendChild(replyButton);
+
+            const formSlot = document.createElement('div');
+            formSlot.className = 'reply-form-slot';
+            const children = document.createElement('div');
+            children.className = 'comment-replies';
+            article.append(header, replyingTo, text, actions, formSlot, children);
+            parent.querySelector('.comment-replies').appendChild(article);
+
+            if (data.approved) {
+                const countElement = document.querySelector('.comment-count');
+                if (countElement) {
+                    const count = Number(countElement.textContent || 0) + 1;
+                    countElement.textContent = count;
+                    countElement.setAttribute('aria-label', `${count} comments`);
+                    const summary = document.querySelector('.comments-summary');
+                    if (summary) {
+                        summary.textContent =
+                            `${count} comment${count === 1 ? '' : 's'} — reading is open to everyone.`;
+                    }
+                }
+            }
         }
 
         const ratingForm = document.querySelector('.post-rating-form');
@@ -742,8 +949,12 @@
         border-left: 4px solid var(--primary);
         border-radius: 12px;
         padding: 1.5rem;
-        margin-bottom: 1.5rem;
+        margin: 0 0 1.25rem;
         transition: all 0.3s ease;
+    }
+
+    .comment-indent {
+        margin-left: 1.25rem;
     }
 
     .comment:hover {
@@ -794,6 +1005,131 @@
         flex-wrap: wrap;
     }
 
+    .admin-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.12rem 0.48rem;
+        border: 1px solid rgba(119, 190, 255, 0.65);
+        border-radius: 999px;
+        background: linear-gradient(135deg, #173b60, #245b82);
+        color: #e8f5ff;
+        font-size: 0.66rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .pending-reply-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.12rem 0.48rem;
+        border: 1px solid rgba(255, 193, 7, 0.45);
+        border-radius: 999px;
+        color: #ffe29a;
+        background: rgba(130, 94, 0, 0.22);
+        font-size: 0.68rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .comment-replies {
+        margin-top: 1rem;
+    }
+
+    .comment-reply-context {
+        margin: -0.3rem 0 0.65rem;
+        color: var(--text-dim);
+        font-size: 0.82rem;
+    }
+
+    .comment-actions {
+        margin-top: 0.85rem;
+    }
+
+    .comment-reply-button,
+    .reply-cancel-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.3rem;
+        padding: 0.45rem 0.8rem;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--primary);
+        font: inherit;
+        font-size: 0.88rem;
+        cursor: pointer;
+    }
+
+    .comment-reply-button:hover,
+    .reply-cancel-btn:hover {
+        border-color: var(--primary);
+        background: rgba(0, 153, 153, 0.12);
+    }
+
+    .reply-form {
+        margin-top: 0.9rem;
+        padding: 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        background: rgba(14, 22, 34, 0.55);
+    }
+
+    .reply-form .form-control {
+        min-height: 6rem;
+        padding: 0.75rem 0.9rem;
+    }
+
+    .reply-name-label {
+        display: block;
+        margin-bottom: 0.65rem;
+        color: var(--text-dim);
+        font-size: 0.84rem;
+    }
+
+    .reply-name-label .form-control {
+        min-height: 2.8rem;
+        margin-top: 0.25rem;
+    }
+
+    .reply-form-actions {
+        display: flex;
+        gap: 0.65rem;
+        align-items: center;
+    }
+
+    .reply-submit-btn {
+        width: auto;
+        padding: 0.65rem 1rem;
+        font-size: 0.92rem;
+    }
+
+    .reply-cancel-btn {
+        min-height: 42px;
+        color: var(--text-dim);
+    }
+
+    .reply-form-status {
+        min-height: 1.25rem;
+        margin: 0.65rem 0;
+        font-size: 0.88rem;
+        color: var(--text-dim);
+    }
+
+    .reply-form-status.is-success {
+        color: var(--success-text);
+    }
+
+    .reply-form-status.is-error {
+        color: var(--danger-text);
+    }
+
+    .comment-replies > .comment {
+        margin-bottom: 0;
+    }
+
     /* Premium badge: reuses the existing .premium-badge look, tuned for a
        comment header so it is readable on the dark theme at small sizes. */
     .vip-badge {
@@ -827,6 +1163,24 @@
 
         .vip-badge {
             padding: 0.1rem 0.35rem;
+        }
+
+        .comment {
+            padding: 1rem;
+        }
+
+        .comment-indent {
+            margin-left: 0.375rem;
+        }
+
+        .reply-form-actions {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .reply-submit-btn,
+        .reply-cancel-btn {
+            width: 100%;
         }
     }
 

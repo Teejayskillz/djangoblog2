@@ -204,7 +204,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
+    'core.middleware.PublicContentCommonMiddleware',
     # Normalises ``Origin: null`` for the Link Generator admin screens (sandboxed
     # preview iframes / in-app browsers) before Django's CSRF origin check runs.
     # Must stay above CsrfViewMiddleware.

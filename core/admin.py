@@ -408,18 +408,44 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Comment)
 class CommentAdmin(admin.ModelAdmin):
-    list_display = ('display_name', 'author_account', 'post', 'created_at', 'is_approved')
+    class CommentAdminForm(forms.ModelForm):
+        class Meta:
+            model = Comment
+            fields = '__all__'
+
+        def clean(self):
+            cleaned_data = super().clean()
+            parent = cleaned_data.get('parent')
+            post = cleaned_data.get('post')
+            if parent and post and parent.post_id != post.pk:
+                self.add_error('parent', 'The parent comment must belong to this post.')
+            if parent and self.instance.pk:
+                ancestor = parent
+                visited = set()
+                while ancestor and ancestor.pk not in visited:
+                    if ancestor.pk == self.instance.pk:
+                        self.add_error('parent', 'A comment cannot be nested beneath itself.')
+                        break
+                    visited.add(ancestor.pk)
+                    ancestor = ancestor.parent
+            return cleaned_data
+
+    form = CommentAdminForm
+    list_display = ('display_name', 'author_account', 'post', 'parent', 'created_at', 'is_approved')
     list_filter = ('is_approved', 'created_at')
     list_editable = ('is_approved',)
     search_fields = ('name', 'email', 'comment', 'user__username', 'user__email', 'post__title')
-    raw_id_fields = ('user', 'post')
+    raw_id_fields = ('user', 'post', 'parent')
     readonly_fields = ('created_at', 'display_name')
-    list_select_related = ('user', 'post')
+    list_select_related = ('user', 'post', 'parent', 'parent__user', 'parent__post')
     date_hierarchy = 'created_at'
     actions = ['approve_comments', 'hide_comments']
     fieldsets = (
         (None, {
-            'fields': ('post', 'user', 'display_name', 'comment', 'is_approved', 'created_at')
+            'fields': (
+                'post', 'parent', 'user', 'display_name', 'comment',
+                'is_approved', 'created_at',
+            )
         }),
         ('Legacy contact details (not shown publicly)', {
             'classes': ('collapse',),

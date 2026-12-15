@@ -1,0 +1,230 @@
+{% extends "core/base.html" %}
+
+{% block title %}404 Not Found | NZDWorld{% endblock %}
+{% block meta_description %}The page you're looking for could not be found. Search NZDWorld or return to the homepage.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block canonical %}{% endblock %}
+{% block og_title %}404 Not Found | NZDWorld{% endblock %}
+{% block twitter_title %}404 Not Found | NZDWorld{% endblock %}
+
+{% block content %}
+<main class="not-found-page" aria-labelledby="not-found-title">
+    <div class="not-found-card">
+        <div class="not-found-mark" aria-hidden="true">
+            <span>404</span>
+        </div>
+        <p class="not-found-eyebrow">Page not found</p>
+        <h1 id="not-found-title">Oops! The page you're looking for could not be found.</h1>
+        <p class="not-found-description">
+            It may have been moved or deleted, or the URL may be incorrect. Try a search or head back to NZDWorld.
+        </p>
+
+        <form class="not-found-search" action="{% url 'search' %}" method="get" role="search">
+            <label class="visually-hidden" for="not-found-query">Search articles</label>
+            <input id="not-found-query" type="search" name="q" placeholder="Search movies, series, and more..."
+                autocomplete="off">
+            <button type="submit" aria-label="Search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+        </form>
+
+        <div class="not-found-actions">
+            <a class="not-found-home" href="{% url 'home' %}">
+                <i class="bi bi-house-door-fill" aria-hidden="true"></i>
+                Go Back Home
+            </a>
+            <button class="not-found-back" id="not-found-back" type="button"
+                data-home-url="{% url 'home' %}">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                Go Back
+            </button>
+        </div>
+    </div>
+</main>
+
+<style>
+    .not-found-page {
+        display: grid;
+        width: 100%;
+        min-width: 0;
+        min-height: min(68vh, 700px);
+        place-items: center;
+        padding: clamp(2rem, 7vw, 5rem) 1rem;
+    }
+
+    .not-found-card {
+        width: 100%;
+        max-width: 720px;
+        min-width: 0;
+        padding: clamp(1.5rem, 5vw, 3.5rem);
+        text-align: center;
+        background: linear-gradient(145deg, rgba(39, 52, 77, 0.96), rgba(26, 26, 26, 0.98));
+        border: 1px solid var(--border-color);
+        border-radius: 22px;
+        box-shadow: 0 18px 55px var(--shadow);
+    }
+
+    .not-found-mark {
+        position: relative;
+        display: grid;
+        width: min(100%, 300px);
+        aspect-ratio: 2 / 1;
+        place-items: center;
+        margin: 0 auto 0.75rem;
+    }
+
+    .not-found-mark::before,
+    .not-found-mark::after {
+        position: absolute;
+        inset: 12%;
+        border: 1px solid rgba(0, 163, 163, 0.28);
+        border-radius: 50%;
+        content: "";
+        transform: rotate(-12deg);
+    }
+
+    .not-found-mark::after {
+        inset: 3% 18%;
+        border-color: rgba(0, 163, 163, 0.18);
+        transform: rotate(12deg);
+    }
+
+    .not-found-mark span {
+        position: relative;
+        z-index: 1;
+        color: var(--primary-hover);
+        font-size: clamp(4.5rem, 18vw, 8rem);
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        line-height: 1;
+        text-shadow: 0 0 32px var(--glow);
+    }
+
+    .not-found-eyebrow {
+        margin: 0 0 0.5rem;
+        color: var(--primary-hover);
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+    }
+
+    .not-found-card h1 {
+        max-width: 590px;
+        margin: 0 auto 0.85rem;
+        color: var(--text);
+        font-size: clamp(1.55rem, 4vw, 2.25rem);
+        font-weight: 750;
+        line-height: 1.2;
+    }
+
+    .not-found-description {
+        max-width: 540px;
+        margin: 0 auto 1.75rem;
+        color: var(--text-muted);
+    }
+
+    .not-found-search {
+        display: flex;
+        width: min(100%, 520px);
+        margin: 0 auto 1.5rem;
+    }
+
+    .not-found-search input {
+        min-width: 0;
+        flex: 1;
+        padding: 0.85rem 1rem;
+        border: 1px solid var(--border-color);
+        border-right: 0;
+        border-radius: 10px 0 0 10px;
+        outline: none;
+        background: var(--darker-bg);
+        color: var(--text);
+    }
+
+    .not-found-search input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--glow);
+    }
+
+    .not-found-search button {
+        width: 52px;
+        border: 1px solid var(--primary);
+        border-radius: 0 10px 10px 0;
+        background: var(--primary);
+        color: #fff;
+        font-size: 1.1rem;
+    }
+
+    .not-found-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.75rem;
+    }
+
+    .not-found-home,
+    .not-found-back {
+        display: inline-flex;
+        min-height: 46px;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.7rem 1.2rem;
+        border: 1px solid var(--primary);
+        border-radius: 10px;
+        font: inherit;
+        font-weight: 650;
+        text-decoration: none;
+        transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .not-found-home {
+        background: var(--primary);
+        color: #fff;
+    }
+
+    .not-found-home:hover {
+        background: var(--primary-hover);
+        color: #fff;
+        transform: translateY(-2px);
+    }
+
+    .not-found-back {
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+    }
+
+    .not-found-back:hover {
+        background: rgba(0, 128, 128, 0.16);
+        color: var(--primary-hover);
+    }
+
+    @media (max-width: 480px) {
+        .not-found-page {
+            min-height: 55vh;
+            padding-right: 0.25rem;
+            padding-left: 0.25rem;
+        }
+
+        .not-found-card {
+            border-radius: 16px;
+        }
+
+        .not-found-actions > * {
+            width: 100%;
+        }
+    }
+</style>
+
+<script>
+    document.getElementById('not-found-back').addEventListener('click', function () {
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.assign(this.dataset.homeUrl);
+        }
+    });
+</script>
+{% endblock %}

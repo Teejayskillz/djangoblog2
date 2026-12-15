@@ -25,6 +25,11 @@ urlpatterns = [
     path('download/quality/<int:pk>/', download_quality, name='download_quality'),
     path('download/subtitle/<int:pk>/', download_subtitle, name='download_subtitle'),
     path('<str:category>/<str:slug>/rate/', views.rate_post, name='rate_post'),
+    path(
+        '<str:category>/<str:slug>/comments/<int:parent_id>/reply/',
+        views.reply_to_comment,
+        name='reply_to_comment',
+    ),
     path('<str:slug>/', PageView, name='page_view'),
     path('<str:category>/<str:slug>/', PostDetailView.as_view(), name='post_detail'),
     path('media/', MediaListView.as_view(), name='media_list'),

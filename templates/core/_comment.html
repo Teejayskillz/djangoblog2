@@ -1,0 +1,42 @@
+<article class="comment{% if comment.thread_depth and comment.thread_depth <= 4 %} comment-indent{% endif %}"
+    id="comment-{{ comment.pk }}"
+    data-comment-id="{{ comment.pk }}"
+    data-depth="{{ comment.thread_depth|default:0 }}"
+    data-display-name="{{ comment.display_name }}">
+    <header class="comment-header">
+        <span class="comment-avatar" aria-hidden="true">{{ comment.avatar_initial }}</span>
+        <div class="comment-identity">
+            <span class="comment-author">
+                {{ comment.display_name }}
+                {% if comment.is_admin %}
+                <span class="admin-badge" aria-label="Administrator">ADMIN</span>
+                {% endif %}
+                {% if comment.is_premium %}
+                <span class="premium-badge vip-badge" title="VIP subscriber" aria-label="VIP subscriber">
+                    <i class="bi bi-crown-fill" aria-hidden="true"></i><span class="vip-badge-text">VIP</span>
+                </span>
+                {% endif %}
+            </span>
+            <time class="comment-date" datetime="{{ comment.created_at|date:'c' }}">
+                {{ comment.created_at|date:"F j, Y \a\t g:i A" }}
+            </time>
+        </div>
+    </header>
+    {% if comment.reply_to_name %}
+    <p class="comment-reply-context">Replying to <strong>{{ comment.reply_to_name }}</strong></p>
+    {% endif %}
+    <div class="comment-text">{{ comment.comment|linebreaks }}</div>
+    <div class="comment-actions">
+        <button type="button" class="comment-reply-button" aria-expanded="false"
+            aria-controls="reply-form-slot-{{ comment.pk }}"
+            data-reply-url="{% url 'reply_to_comment' category=post.category.slug slug=post.slug parent_id=comment.pk %}">
+            <i class="bi bi-reply" aria-hidden="true"></i> Reply
+        </button>
+    </div>
+    <div class="reply-form-slot" id="reply-form-slot-{{ comment.pk }}"></div>
+    <div class="comment-replies">
+        {% for reply in comment.thread_replies %}
+        {% include "core/_comment.html" with comment=reply %}
+        {% endfor %}
+    </div>
+</article>

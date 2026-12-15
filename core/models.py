@@ -248,6 +248,13 @@ class PostSlugRedirect(models.Model):
     
 class Comment(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments')
+    parent = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='replies',
+    )
     # Logged-in author. Nullable so comments imported/created before the
     # account-based comment system keep working (they fall back to `name`).
     user = models.ForeignKey(
@@ -290,6 +297,11 @@ class Comment(models.Model):
         if self.user_id and self.user:
             return self.user.get_full_name() or self.user.username
         return self.name or "Guest"
+
+    @property
+    def is_admin(self):
+        """Only authenticated staff accounts receive the public admin badge."""
+        return bool(self.user_id and self.user and self.user.is_staff)
 
     @property
     def avatar_initial(self):

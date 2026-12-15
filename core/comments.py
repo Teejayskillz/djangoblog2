@@ -35,6 +35,32 @@ def visible_comments(post):
     )
 
 
+def build_comment_threads(roots, replies):
+    """Attach approved replies to their parents and annotate display depth."""
+    roots = list(roots)
+    comments_by_id = {comment.pk: comment for comment in roots}
+    replies_by_parent = {}
+
+    for reply in replies:
+        comments_by_id[reply.pk] = reply
+        replies_by_parent.setdefault(reply.parent_id, []).append(reply)
+
+    for children in replies_by_parent.values():
+        children.sort(key=lambda comment: (comment.created_at, comment.pk))
+
+    pending = [(root, 0, None) for root in reversed(roots)]
+    while pending:
+        comment, depth, parent_name = pending.pop()
+        comment.thread_depth = depth
+        comment.reply_to_name = parent_name
+        comment.thread_replies = replies_by_parent.get(comment.pk, [])
+        for child in reversed(comment.thread_replies):
+            parent = comments_by_id.get(child.parent_id)
+            pending.append((child, depth + 1, parent.display_name if parent else ''))
+
+    return roots
+
+
 def can_post_comment(user, post, text, ip=None):
     """
     Lightweight, database-backed anti-spam checks.
@@ -96,13 +122,13 @@ def can_post_comment(user, post, text, ip=None):
     return True, ''
 
 
-def create_comment(user, post, text, name='', email=''):
+def create_comment(user, post, text, name='', email='', parent=None, is_approved=False):
     """
     Persist a comment for the logged-in user or guest.
 
     If logged in, author details come from the account.
     If guest, author details come from the provided name/email.
-    New comments start unapproved so only moderated comments are public.
+    Comments default to moderation; trusted callers may explicitly approve them.
     """
     if user and getattr(user, 'is_authenticated', False):
         comment_user = user
@@ -119,5 +145,6 @@ def create_comment(user, post, text, name='', email=''):
         name=comment_name,
         email=comment_email,
         comment=text,
-        is_approved=False,
+        parent=parent,
+        is_approved=is_approved,
     )

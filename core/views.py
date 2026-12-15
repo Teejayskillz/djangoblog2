@@ -3,13 +3,20 @@ import logging
 import secrets
 
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.views.generic import ListView, DetailView
 from .models import (
     Post, PostRating, PostSlugRedirect, PageSlugRedirect, Category, Comment,
     HomepageSection, DownloadQuality, Subtitle, Media, Page,
 )
 from .forms import CommentForm, PasswordForm
-from .comments import can_post_comment, comments_per_page, create_comment, visible_comments
+from .comments import (
+    build_comment_threads,
+    can_post_comment,
+    comments_per_page,
+    create_comment,
+    visible_comments,
+)
 from .seo import (
     absolute_url,
     build_article_json_ld,
@@ -28,6 +35,7 @@ from django.views.decorators.cache import never_cache
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F
+from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from controlcenter.throttle import check_rate_limit
@@ -35,6 +43,7 @@ from controlcenter.traffic import accepts_html, bot_claim, get_client_ip, visito
 from controlcenter.middleware import record_issue
 from core.antispam import (
     looks_like_link_spam,
+    make_form_token,
     turnstile_widget,
     validate_form_token,
     verify_turnstile,
@@ -43,6 +52,16 @@ from core.auth_views import rate_limited_response
 
 logger = logging.getLogger(__name__)
 POST_RATING_COOKIE_NAME = 'post_rating_voter'
+
+
+def custom_404(request, exception):
+    """Render the branded not-found page with a real HTTP 404 response."""
+    return render(request, '404.html', {
+        'page_title': 'Page not found',
+        'seo_page_title': '404 Not Found | NZDWorld',
+        'meta_description': "The page you're looking for could not be found.",
+        'canonical_url': '',
+    }, status=404)
 
 
 def _client_key(request):
@@ -463,10 +482,18 @@ class PostDetailView(DetailView):
             if post.category else []
         )
 
-        # Comments: approved only, newest first, paginated, badge-ready.
-        comments_queryset = visible_comments(post)
+        # Paginate top-level comments; each page includes the full approved
+        # reply tree for those comments.
+        comments_queryset = visible_comments(post).filter(parent__isnull=True)
         paginator = Paginator(comments_queryset, comments_per_page())
         comments_page = paginator.get_page(self.request.GET.get('comments_page') or 1)
+        replies = (
+            visible_comments(post)
+            .filter(parent__isnull=False)
+            .select_related('parent', 'parent__user')
+        )
+        thread_comments = build_comment_threads(comments_page.object_list, replies)
+        comments_count = visible_comments(post).count()
         rating_summary = post.ratings.aggregate(
             average=Avg('score'),
             count=Count('pk'),
@@ -494,9 +521,10 @@ class PostDetailView(DetailView):
             'subtitles': subtitles,
             'show_download_section': bool(qualities or subtitles),
             'current_category': post.category,
-            'comments': comments_page.object_list,
+            'comments': thread_comments,
             'comments_page_obj': comments_page,
-            'comments_count': paginator.count,
+            'comments_count': comments_count,
+            'reply_form_token': make_form_token(),
             'average_rating': rating_summary['average'],
             'rating_count': rating_summary['count'],
             'user_rating': user_rating,
@@ -566,6 +594,117 @@ class PostDetailView(DetailView):
 
         self.comment_form = form
         return self.render_to_response(self.get_context_data())
+
+
+@require_POST
+def reply_to_comment(request, category, slug, parent_id):
+    """Create a moderated reply, returning JSON for the inline reply form."""
+    post = get_object_or_404(
+        Post.objects.select_related('category'),
+        slug=slug,
+        category__slug=category,
+        is_published=True,
+    )
+    if (
+        post.is_password_protected
+        and not request.session.get(f'post_{post.pk}_access')
+    ):
+        return redirect(post.get_absolute_url())
+
+    parent = get_object_or_404(
+        Comment,
+        pk=parent_id,
+        post=post,
+        is_approved=True,
+    )
+    wants_json = 'application/json' in request.headers.get('Accept', '')
+    redirect_url = f'{post.get_absolute_url()}#comment-{parent.pk}'
+
+    def reject(message, status=400):
+        if wants_json:
+            return JsonResponse({'success': False, 'message': message}, status=status)
+        messages.error(request, message)
+        return redirect(redirect_url)
+
+    user = request.user if request.user.is_authenticated else None
+    if not (user and user.is_staff):
+        rate_key = f'u{user.pk}' if user else f'ip_{get_client_ip(request)}'
+        limit = check_rate_limit('comment', rate_key, request)
+        if not limit.allowed:
+            return reject(
+                'You are commenting too quickly. Please try again later.',
+                status=429,
+            )
+
+    form = CommentForm(request.POST, user=request.user)
+    token_ok, token_reason = validate_form_token(request.POST.get('form_token'))
+    if not token_ok:
+        record_issue('comment_rejected', token_reason)
+        return reject('Your reply could not be submitted. Please reload and try again.')
+
+    human_ok, human_reason = verify_turnstile(request)
+    if not human_ok:
+        record_issue('comment_rejected', f'turnstile_{human_reason}')
+        return reject('Human verification failed. Please try again.')
+
+    if not form.is_valid():
+        return reject(next(iter(form.errors.values()))[0])
+
+    text = form.cleaned_data['comment']
+    if looks_like_link_spam(text):
+        record_issue('comment_spam', 'too_many_links')
+        return reject('Your reply contains too many links and was not submitted.')
+
+    allowed, reason = can_post_comment(
+        user, post, text, ip=get_client_ip(request)
+    )
+    if not allowed:
+        record_issue('comment_rejected', 'rate_limited')
+        return reject(reason, status=429)
+
+    reply = create_comment(
+        user,
+        post,
+        text,
+        name=form.cleaned_data.get('name') or '',
+        email=form.cleaned_data.get('email') or '',
+        parent=parent,
+        is_approved=bool(user and user.is_staff),
+    )
+    message = (
+        'Your reply has been posted.'
+        if reply.is_approved
+        else 'Thanks! Your reply will appear once a moderator approves it.'
+    )
+    if not wants_json:
+        messages.success(request, message)
+        return redirect(redirect_url)
+
+    result = {
+        'success': True,
+        'approved': reply.is_approved,
+        'message': message,
+    }
+    result['comment'] = {
+        'id': reply.pk,
+        'parent_id': parent.pk,
+        'name': reply.display_name,
+        'text': reply.comment,
+        'created_at': date_format(reply.created_at, 'F j, Y \\a\\t g:i A'),
+        'avatar_initial': reply.avatar_initial,
+        'is_admin': reply.is_admin,
+        'is_premium': reply.is_premium,
+        'approved': reply.is_approved,
+        'reply_url': reverse(
+            'reply_to_comment',
+            kwargs={
+                'category': post.category.slug,
+                'slug': post.slug,
+                'parent_id': reply.pk,
+            },
+        ),
+    }
+    return JsonResponse(result, status=201)
 
 
 @require_POST

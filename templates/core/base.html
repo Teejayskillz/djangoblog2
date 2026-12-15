@@ -54,7 +54,7 @@
     <meta name="twitter:image" content="{% if post and post.social_image %}{{ post.social_image }}{% else %}{{ thumbnail_absolute_url|default:seo_social_image|default:default_social_image }}{% endif %}">
     {% if seo_twitter_handle %}<meta name="twitter:site" content="{{ seo_twitter_handle }}">{% endif %}
 
-    <link rel="canonical" href="{{ canonical_url }}" />
+    {% block canonical %}<link rel="canonical" href="{{ canonical_url }}" />{% endblock %}
 
     {# Site-wide structured data: WebSite + Organization (referenced as publisher) #}
     {% if site_json_ld %}
