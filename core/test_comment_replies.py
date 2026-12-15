@@ -188,3 +188,9 @@ class CommentReplyTests(TestCase):
         self.assertIn('Replying to <strong>thread-admin</strong>', html)
         self.assertIn('Replying to <strong>parent-author</strong>', html)
         self.assertIn('5 comments', html)
+
+    def test_inline_reply_textarea_uses_a_visible_label(self):
+        response = self.client.get(self.post.get_absolute_url())
+
+        self.assertContains(response, '<label class="reply-comment-label">Your reply')
+        self.assertNotContains(response, '<label class="visually-hidden">Your reply')
